@@ -1,0 +1,66 @@
+"use client";
+import { Store, Template, mediaUrl } from "@/lib/api";
+import { useCart } from "./CartProvider";
+import Search from "./Search";
+
+const CartIcon = () => (<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 4h2l2.4 11h10.2L20 7H6.2M9 20a1 1 0 100-2 1 1 0 000 2zM17 20a1 1 0 100-2 1 1 0 000 2z" /></svg>);
+
+function Brand({ store, template, light }: { store: Store; template: Template; light?: boolean }) {
+  const font = template === "boutique" ? "font-[family-name:var(--font-serif-face)] font-semibold tracking-tight" : "font-display font-extrabold";
+  return (
+    <a href="/" className="flex items-center gap-3" aria-label={`${store.name} home`}>
+      {store.logo_url
+        // eslint-disable-next-line @next/next/no-img-element
+        ? <img src={mediaUrl(store.logo_url)} alt="" className={`object-contain ${template === "boutique" ? "h-12" : "h-9"} ${light ? "rounded bg-white p-0.5" : ""}`} />
+        : null}
+      <span className={`${font} ${template === "boutique" ? "text-3xl" : "text-2xl"} ${store.logo_url && template !== "boutique" ? "hidden sm:inline" : ""}`} style={{ color: light ? "#fff" : "var(--brand)" }}>{store.name}</span>
+    </a>
+  );
+}
+
+function CartLink({ light }: { light?: boolean }) {
+  const { count } = useCart();
+  return (
+    <span className="flex items-center">
+    <a href="/track" className={`mr-1 hidden rounded-full px-3 py-2 text-sm font-medium md:inline ${light ? "text-white/90 hover:bg-white/15" : "text-ink-600 hover:bg-ink-100"}`}>Track order</a>
+    <a href="/cart" aria-label={`Cart, ${count} items`} className={`relative inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold ${light ? "text-white hover:bg-white/15" : "text-ink-900 hover:bg-ink-100"}`}>
+      <CartIcon /><span className="hidden sm:inline">Cart</span>
+      {count > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-marigold-500 px-1 text-xs font-bold text-ink-950">{count}</span>}
+    </a>
+    </span>
+  );
+}
+
+export default function Header({ store, template }: { store: Store; template: Template }) {
+  if (template === "boutique")
+    return (
+      <header className="border-b border-ink-100 bg-white">
+        <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-4 px-5 py-6">
+          <Search className="max-w-[220px]" />
+          <Brand store={store} template={template} />
+          <div className="flex justify-end"><CartLink /></div>
+        </div>
+      </header>
+    );
+  if (template === "bazaar")
+    return (
+      <header className="sticky top-0 z-20" style={{ background: "var(--brand)" }}>
+        <div className="mx-auto flex max-w-6xl items-center gap-4 px-5 py-3">
+          <Brand store={store} template={template} light />
+          <Search className="mx-auto hidden w-full max-w-md sm:block" />
+          <div className="ml-auto"><CartLink light /></div>
+        </div>
+        <div className="px-5 pb-3 sm:hidden"><Search /></div>
+      </header>
+    );
+  return (
+    <header className="sticky top-0 z-20 border-b border-ink-100 bg-white/90 backdrop-blur">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4">
+        <Brand store={store} template={template} />
+        <Search className="hidden w-full max-w-xs sm:block" />
+        <CartLink />
+      </div>
+      <div className="px-5 pb-3 sm:hidden"><Search /></div>
+    </header>
+  );
+}

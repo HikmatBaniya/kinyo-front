@@ -3,9 +3,16 @@ export const BROWSER_API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:
 
 export type Variant = { id: string; sku: string; title: string; price: string; options: Record<string, string>; on_hand: number; reserved: number; track_inventory: boolean };
 export type Product = { id: string; title: string; slug: string; description: string; status: "draft" | "published" | "archived"; images: string[]; variants: Variant[]; collection_ids: string[] };
-export type Store = { id: string; name: string; slug: string; status: "pending" | "active" | "suspended"; currency: string; theme: { primary?: string; tagline?: string } };
+export type Template = "market" | "boutique" | "bazaar";
+export type Theme = { template?: Template; primary?: string; tagline?: string };
+export type Store = { id: string; name: string; slug: string; status: "pending" | "active" | "suspended"; currency: string; theme: Theme; logo_url: string | null; shipping_fee: string; free_shipping_over: string | null };
 export type MyStore = Store & { role: "owner" | "manager" | "staff" };
-export type Domain = { id: string; host: string; verified: boolean; verification_token: string };
+export type CartLine = { variant_id: string; product_title: string; product_slug: string; variant_title: string; image: string | null; unit_price: string; quantity: number; line_total: string; available: number | null; ok: boolean };
+export type Cart = { token: string; lines: CartLine[]; subtotal: string; shipping: string; total: string; free_shipping_over: string | null; count: number };
+export type OrderStatus = "pending" | "confirmed" | "out_for_delivery" | "delivered" | "cancelled";
+export type OrderItem = { product_title: string; variant_title: string; sku: string; image: string | null; unit_price: string; quantity: number; line_total: string };
+export type Order = { id: string; number: number; status: OrderStatus; payment_status: "unpaid" | "paid"; customer_name: string; phone: string; email: string | null; address: string; city: string; notes: string; subtotal: string; shipping: string; total: string; created_at: string; items: OrderItem[] };
+export type Overview = { pending_orders: number; open_orders: number; revenue: string; published: number; drafts: number; low_stock: number };
 export type Member = { user_id: string; email: string; full_name: string; role: string };
 export type User = { id: string; email: string; full_name: string; is_platform_admin: boolean };
 
@@ -19,8 +26,21 @@ export function formatPrice(amount: string | number, currency = "NPR") {
 
 /** Server-side storefront fetch; tenant is resolved by the API from the Host header. */
 export async function storefront<T>(path: string, host: string): Promise<T | null> {
-  const r = await fetch(`${SERVER_API}/v1/public${path}`, { headers: { "X-Store-Host": host }, next: { revalidate: 30 } });
+  const r = await fetch(`${SERVER_API}/v1/public${path}`, { headers: { "X-Store-Host": host }, cache: "no-store" });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`API ${r.status}`);
   return r.json();
 }
+
+/** Uploaded photos are stored as `/media/...` on the API; external links pass through. */
+export const mediaUrl = (src: string) => (src.startsWith("/media/") ? `${BROWSER_API}${src}` : src);
+
+export type Analytics = {
+  days: number; sales: number; orders: number; visitors: number; avg_order: number; conversion: number | null; collected: number;
+  delta: { sales: number | null; orders: number | null; visitors: number | null };
+  series: { date: string; orders: number; sales: number; visitors: number }[];
+  status: Record<string, number>;
+  top_products: { title: string; units: number; revenue: number }[];
+  top_cities: { city: string; orders: number; sales: number }[];
+  top_pages: { path: string; visitors: number }[];
+};

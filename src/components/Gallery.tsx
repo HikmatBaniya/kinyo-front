@@ -1,0 +1,29 @@
+"use client";
+import { useState } from "react";
+import { mediaUrl } from "@/lib/api";
+import { Placeholder } from "./ui";
+
+export default function Gallery({ images, title }: { images: string[]; title: string }) {
+  const [i, setI] = useState(0);
+  return (
+    <div>
+      <div className="aspect-[4/5] overflow-hidden rounded-2xl bg-ink-100">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {images.length ? <img src={mediaUrl(images[i])} alt={title} className="h-full w-full object-cover" /> : <Placeholder text={title} />}
+      </div>
+      {images.length > 1 && (
+        <ul className="mt-3 flex gap-2">
+          {images.map((src, n) => (
+            <li key={src}>
+              <button type="button" onClick={() => setI(n)} aria-label={`Show photo ${n + 1}`} aria-current={n === i}
+                className={`h-16 w-16 overflow-hidden rounded-lg border-2 ${n === i ? "border-[var(--brand)]" : "border-transparent opacity-70 hover:opacity-100"}`}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={mediaUrl(src)} alt="" className="h-full w-full object-cover" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

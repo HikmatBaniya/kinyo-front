@@ -1,91 +1,80 @@
 "use client";
 import { useState } from "react";
 import { useStoreId } from "@/components/StoreShell";
-import { Badge, Button, Card, ErrorText, Input } from "@/components/ui";
-import { Product, formatPrice } from "@/lib/api";
+import { Badge, Card, PageHeader, Panel } from "@/components/ui";
+import { MyStore, Order, Overview, formatPrice } from "@/lib/api";
 import { call, useLoad } from "@/lib/client";
 
-const blank = { title: "", description: "", image: "", sku: "", price: "", on_hand: "0", publish: true };
-
-export default function Products() {
+export default function Home() {
   const id = useStoreId();
-  const { data, reload } = useLoad(() => call<Product[]>("/store/products", { storeId: id }), [id]);
-  const [f, setF] = useState(blank);
-  const [err, setErr] = useState("");
-  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
+  const { data: stores } = useLoad(() => call<MyStore[]>("/stores/mine"));
+  const { data: ov } = useLoad(() => call<Overview>("/store/overview", { storeId: id }), [id]);
+  const { data: orders } = useLoad(() => call<Order[]>("/store/orders?limit=5", { storeId: id }), [id]);
+  const [copied, setCopied] = useState(false);
+  const store = stores?.find((s) => s.id === id);
+  const url = store ? `http://${store.slug}.localhost:3000` : "";
 
-  async function create(e: React.FormEvent) {
-    e.preventDefault(); setErr("");
-    try {
-      await call("/store/products", { storeId: id, body: {
-        title: f.title, description: f.description, status: f.publish ? "published" : "draft",
-        images: f.image ? [f.image] : [],
-        variants: [{ sku: f.sku, price: f.price, on_hand: Number(f.on_hand) }],
-      } });
-      setF(blank); reload();
-    } catch (e) { setErr((e as Error).message); }
-  }
-
-  async function stock(variantId: string, value: string) {
-    try { await call(`/store/variants/${variantId}/stock`, { method: "PUT", storeId: id, body: { on_hand: Number(value) } }); reload(); }
-    catch (e) { setErr((e as Error).message); }
-  }
-
-  async function toggle(p: Product) {
-    await call(`/store/products/${p.id}`, { method: "PATCH", storeId: id, body: { status: p.status === "published" ? "draft" : "published" } });
-    reload();
-  }
+  const steps = [
+    { done: !!store?.logo_url, text: "Add your logo", href: `/store/${id}/settings` },
+    { done: (ov?.published ?? 0) > 0, text: "Publish your first product", href: `/store/${id}/products` },
+    { done: !!store && (Number(store.shipping_fee) > 0 || store.free_shipping_over !== null), text: "Set your delivery charge", href: `/store/${id}/settings` },
+  ];
+  const stats = [
+    { label: "New orders", value: ov?.pending_orders ?? "-", warn: !!ov?.pending_orders },
+    { label: "Being delivered", value: ov?.open_orders ?? "-" },
+    { label: "Cash collected", value: ov ? formatPrice(ov.revenue) : "-" },
+    { label: "Running low on stock", value: ov?.low_stock ?? "-" },
+  ];
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_340px]">
-      <div className="space-y-3">
-        {data?.map((p) => (
-          <Card key={p.id}>
-            <div className="flex items-center justify-between">
-              <h3 className="font-medium">{p.title}</h3>
-              <div className="flex items-center gap-3"><Badge v={p.status} />
-                {p.status !== "archived" && <button className="text-xs underline" onClick={() => toggle(p)}>{p.status === "published" ? "Unpublish" : "Publish"}</button>}
-              </div>
-            </div>
-            <table className="mt-2 w-full text-sm">
-              <tbody>
-                {p.variants.map((v) => (
-                  <tr key={v.id} className="border-t">
-                    <td className="py-1.5 font-mono text-xs">{v.sku}</td>
-                    <td>{v.title}</td>
-                    <td>{formatPrice(v.price)}</td>
-                    <td className="text-right">
-                      <label className="text-xs text-gray-500">on hand{" "}
-                        <input type="number" min={v.reserved} defaultValue={v.on_hand} className="w-20 rounded border px-2 py-1 text-sm text-gray-900"
-                          onBlur={(e) => Number(e.target.value) !== v.on_hand && stock(v.id, e.target.value)} />
-                      </label>
-                      {v.reserved > 0 && <span className="ml-2 text-xs text-gray-500">{v.reserved} reserved</span>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Card>
-        ))}
-        {data?.length === 0 && <p className="text-gray-600">No products yet.</p>}
-      </div>
-      <Card className="h-fit">
-        <h2 className="mb-3 font-semibold">Add product</h2>
-        <form onSubmit={create} className="space-y-3">
-          <Input label="Title" required value={f.title} onChange={set("title")} />
-          <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">Description</span>
-            <textarea className="w-full rounded-md border border-gray-300 px-3 py-2" rows={3} value={f.description} onChange={set("description")} /></label>
-          <Input label="Image URL" type="url" value={f.image} onChange={set("image")} />
-          <div className="grid grid-cols-2 gap-2">
-            <Input label="SKU" required value={f.sku} onChange={set("sku")} />
-            <Input label="Price" required type="number" min="0" step="0.01" value={f.price} onChange={set("price")} />
+    <>
+      <PageHeader title={store?.name ?? "Overview"} sub="How your store is doing right now." />
+
+      {store && (
+        <Card className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <div><p className="text-sm text-ink-500">Your storefront address</p>
+            <a href={url} target="_blank" rel="noreferrer" className="font-display text-xl font-bold underline-offset-2 hover:underline">{store.slug}.localhost:3000</a></div>
+          <button className="rounded-lg border border-ink-200 px-4 py-2 text-sm font-semibold hover:bg-ink-100"
+            onClick={() => { navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1800); }}>{copied ? "Copied" : "Copy link"}</button>
+        </Card>
+      )}
+
+      <dl className="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-ink-200 bg-ink-200 lg:grid-cols-4">
+        {stats.map((s) => (
+          <div key={s.label} className="bg-white px-5 py-4">
+            <dd className={`font-display text-3xl font-bold tnum ${s.warn ? "text-magenta-600" : ""}`}>{s.value}</dd>
+            <dt className="text-sm text-ink-500">{s.label}</dt>
           </div>
-          <Input label="Stock on hand" type="number" min="0" value={f.on_hand} onChange={set("on_hand")} />
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.publish} onChange={(e) => setF({ ...f, publish: e.target.checked })} /> Publish now</label>
-          <ErrorText>{err}</ErrorText>
-          <Button className="w-full">Create product</Button>
-        </form>
-      </Card>
-    </div>
+        ))}
+      </dl>
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+        <Panel className="overflow-hidden">
+          <div className="flex items-center justify-between border-b border-ink-100 px-5 py-3"><h2 className="font-semibold">Latest orders</h2><a href={`/store/${id}/orders`} className="text-sm font-medium underline">See all</a></div>
+          {!orders?.length ? (
+            <p className="px-5 py-12 text-center text-sm text-ink-500">No orders yet. Share your storefront link to get the first one.</p>
+          ) : (
+            <ul className="divide-y divide-ink-100">
+              {orders.map((o) => (
+                <li key={o.id} className="flex items-center justify-between px-5 py-3 text-sm">
+                  <div><p className="font-semibold">#{o.number} · {o.customer_name}</p><p className="text-ink-500">{o.city}</p></div>
+                  <div className="flex items-center gap-4"><Badge v={o.status} /><span className="tnum w-28 text-right font-semibold">{formatPrice(o.total)}</span></div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+        <Card className="h-fit">
+          <h2 className="mb-3 font-semibold">Get set up</h2>
+          <ul className="space-y-3">
+            {steps.map((s) => (
+              <li key={s.text}><a href={s.href} className="flex items-center gap-3 text-sm">
+                <span className={`grid h-6 w-6 place-items-center rounded-full border-2 text-xs ${s.done ? "border-leaf-600 bg-leaf-600 text-white" : "border-ink-300"}`}>{s.done ? "✓" : ""}</span>
+                <span className={s.done ? "text-ink-400 line-through" : "font-medium"}>{s.text}</span></a></li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+    </>
   );
 }

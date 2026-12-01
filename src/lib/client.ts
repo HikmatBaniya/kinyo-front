@@ -20,10 +20,19 @@ export async function call<T>(path: string, opts: { method?: string; body?: unkn
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {
     const d = data.detail;
-    const msg = typeof d === "string" ? d : Array.isArray(d) ? d.map((e: { loc: string[]; msg: string }) => `${e.loc.slice(1).join(".")}: ${e.msg}`).join("; ") : "Request failed";
+    const msg = typeof d === "string" ? d : d && typeof d.message === "string" ? d.message : Array.isArray(d) ? d.map((e: { loc: string[]; msg: string }) => `${e.loc.slice(1).join(".")}: ${e.msg}`).join("; ") : "Request failed";
     throw new ApiError(r.status, msg);
   }
   return data as T;
+}
+
+export async function uploadImage(file: File, storeId: string): Promise<string> {
+  const fd = new FormData();
+  fd.append("file", file);
+  const r = await fetch(`${BROWSER_API}/v1/store/uploads`, { method: "POST", headers: { Authorization: `Bearer ${getToken()}`, "X-Store-Id": storeId }, body: fd });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ApiError(r.status, typeof data.detail === "string" ? data.detail : "Upload failed");
+  return data.url as string;
 }
 
 /** Loads the signed-in user or redirects to /login. */

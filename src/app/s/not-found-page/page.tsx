@@ -1,8 +1,11 @@
 export default function StoreNotFound() {
   return (
-    <main className="mx-auto max-w-md px-6 py-32 text-center">
-      <h1 className="text-2xl font-semibold">Store not found</h1>
-      <p className="mt-2 text-gray-600">This address does not belong to an active store.</p>
+    <main className="grid min-h-screen place-items-center px-6 text-center">
+      <div>
+        <p className="font-display text-6xl font-extrabold text-ink-200">404</p>
+        <h1 className="mt-2 text-2xl font-bold">No store lives at this address</h1>
+        <p className="mx-auto mt-2 max-w-sm text-ink-500">The store may not be approved yet, may have been suspended, or the address may be mistyped.</p>
+      </div>
     </main>
   );
 }

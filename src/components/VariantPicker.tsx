@@ -1,0 +1,53 @@
+"use client";
+import { useState } from "react";
+import { Variant, formatPrice } from "@/lib/api";
+import { useCart } from "./storefront/CartProvider";
+
+export default function VariantPicker({ variants, currency }: { variants: Variant[]; currency: string }) {
+  const { add, cart } = useCart();
+  const first = variants.find((v) => !v.track_inventory || v.on_hand - v.reserved > 0) ?? variants[0];
+  const [sel, setSel] = useState(first.id);
+  const [qty, setQty] = useState(1);
+  const [err, setErr] = useState("");
+  const v = variants.find((x) => x.id === sel)!;
+  const left = v.on_hand - v.reserved;
+  const out = v.track_inventory && left <= 0;
+  const inCart = cart?.lines.find((l) => l.variant_id === sel)?.quantity ?? 0;
+  const max = v.track_inventory ? Math.max(left - inCart, 0) : 99;
+
+  return (
+    <div>
+      <p className="tnum font-display text-3xl font-bold" style={{ color: "var(--brand)" }}>{formatPrice(v.price, currency)}</p>
+      {variants.length > 1 && (
+        <fieldset className="mt-6"><legend className="mb-2 text-sm font-medium">Option</legend>
+          <div className="flex flex-wrap gap-2">
+            {variants.map((x) => {
+              const gone = x.track_inventory && x.on_hand - x.reserved <= 0;
+              return (
+                <button key={x.id} type="button" onClick={() => { setSel(x.id); setQty(1); setErr(""); }} aria-pressed={sel === x.id}
+                  className={`border px-4 py-2 text-sm font-medium ${sel === x.id ? "border-transparent text-white" : "border-ink-200 hover:border-ink-400"} ${gone ? "line-through opacity-50" : ""}`}
+                  style={{ borderRadius: "var(--r)", ...(sel === x.id ? { background: "var(--brand)" } : {}) }}>{x.title}</button>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
+      <p className={`mt-4 text-sm ${out ? "text-magenta-600" : left <= 3 && v.track_inventory ? "text-marigold-600" : "text-leaf-600"}`}>
+        {out ? "Sold out" : v.track_inventory && left <= 3 ? `Only ${left} left` : "In stock"}
+      </p>
+      <div className="mt-5 flex items-center gap-3">
+        <div className="flex items-center rounded-lg border border-ink-200" role="group" aria-label="Quantity">
+          <button type="button" className="px-3 py-2 disabled:opacity-30" aria-label="Fewer" disabled={qty <= 1 || out} onClick={() => setQty(qty - 1)}>−</button>
+          <span className="tnum w-8 text-center" aria-live="polite">{qty}</span>
+          <button type="button" className="px-3 py-2 disabled:opacity-30" aria-label="More" disabled={qty >= max || out} onClick={() => setQty(qty + 1)}>+</button>
+        </div>
+        <button type="button" disabled={out || max === 0} onClick={async () => { setErr((await add(sel, qty)) ?? ""); setQty(1); }}
+          className="flex-1 py-3.5 font-semibold text-white disabled:opacity-40" style={{ background: "var(--brand)", borderRadius: "var(--r)" }}>
+          {out ? "Sold out" : max === 0 ? "All available units are in your cart" : "Add to cart"}
+        </button>
+      </div>
+      {err && <p role="alert" className="mt-2 text-sm text-magenta-600">{err}</p>}
+      <p className="mt-3 text-xs text-ink-500">Pay in cash when your order arrives.</p>
+    </div>
+  );
+}
