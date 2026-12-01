@@ -2,13 +2,15 @@
 import { Store, Template, mediaUrl } from "@/lib/api";
 import { useCart } from "./CartProvider";
 import Search from "./Search";
+import { usePrefix } from "./StorePrefix";
 
 const CartIcon = () => (<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 4h2l2.4 11h10.2L20 7H6.2M9 20a1 1 0 100-2 1 1 0 000 2zM17 20a1 1 0 100-2 1 1 0 000 2z" /></svg>);
 
 function Brand({ store, template, light }: { store: Store; template: Template; light?: boolean }) {
+  const prefix = usePrefix();
   const font = template === "boutique" ? "font-[family-name:var(--font-serif-face)] font-semibold tracking-tight" : "font-display font-extrabold";
   return (
-    <a href="/" className="flex items-center gap-3" aria-label={`${store.name} home`}>
+    <a href={`${prefix}/`} className="flex items-center gap-3" aria-label={`${store.name} home`}>
       {store.logo_url
         // eslint-disable-next-line @next/next/no-img-element
         ? <img src={mediaUrl(store.logo_url)} alt="" className={`object-contain ${template === "boutique" ? "h-12" : "h-9"} ${light ? "rounded bg-white p-0.5" : ""}`} />
@@ -20,10 +22,11 @@ function Brand({ store, template, light }: { store: Store; template: Template; l
 
 function CartLink({ light }: { light?: boolean }) {
   const { count } = useCart();
+  const prefix = usePrefix();
   return (
     <span className="flex items-center">
-    <a href="/track" className={`mr-1 hidden rounded-full px-3 py-2 text-sm font-medium md:inline ${light ? "text-white/90 hover:bg-white/15" : "text-ink-600 hover:bg-ink-100"}`}>Track order</a>
-    <a href="/cart" aria-label={`Cart, ${count} items`} className={`relative inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold ${light ? "text-white hover:bg-white/15" : "text-ink-900 hover:bg-ink-100"}`}>
+    <a href={`${prefix}/track`} className={`mr-1 hidden rounded-full px-3 py-2 text-sm font-medium md:inline ${light ? "text-white/90 hover:bg-white/15" : "text-ink-600 hover:bg-ink-100"}`}>Track order</a>
+    <a href={`${prefix}/cart`} aria-label={`Cart, ${count} items`} className={`relative inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold ${light ? "text-white hover:bg-white/15" : "text-ink-900 hover:bg-ink-100"}`}>
       <CartIcon /><span className="hidden sm:inline">Cart</span>
       {count > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-marigold-500 px-1 text-xs font-bold text-ink-950">{count}</span>}
     </a>

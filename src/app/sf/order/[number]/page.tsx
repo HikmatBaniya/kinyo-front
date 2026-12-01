@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { Order, OrderStatus, formatPrice, mediaUrl } from "@/lib/api";
 import { detailText, sf } from "@/components/storefront/CartProvider";
+import { usePrefix } from "@/components/storefront/StorePrefix";
 
 const stages: [OrderStatus, string, string][] = [
   ["pending", "Order placed", "The seller has your order and will confirm it soon."],
@@ -14,6 +15,7 @@ const stages: [OrderStatus, string, string][] = [
 export default function OrderPage() {
   const { number } = useParams<{ number: string }>();
   const sp = useSearchParams();
+  const prefix = usePrefix();
   const [phone, setPhone] = useState(sp.get("phone") ?? "");
   const [order, setOrder] = useState<Order | null>(null);
   const [err, setErr] = useState("");
@@ -77,7 +79,7 @@ export default function OrderPage() {
       </dl>
       <p className="mt-6 text-sm text-ink-600">Delivering to {order.address}, {order.city}.</p>
       <p className="mt-6 text-xs text-ink-500">This page updates by itself. To come back later, use Track order in the menu with order #{order.number} and your phone number.</p>
-      <a href="/" className="mt-4 inline-block font-semibold underline">Continue shopping</a>
+      <a href={`${prefix}/`} className="mt-4 inline-block font-semibold underline">Continue shopping</a>
     </div>
   );
 }

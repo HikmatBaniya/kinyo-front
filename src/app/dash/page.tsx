@@ -3,13 +3,14 @@ import { useState } from "react";
 import Shell from "@/components/Shell";
 import { Badge, Button, ErrorText, Input, PageHeader, Panel } from "@/components/ui";
 import { MyStore, mediaUrl } from "@/lib/api";
+import { dash, storefrontLabel, storefrontUrl } from "@/lib/routes";
 import { call, useLoad } from "@/lib/client";
 
 function StoreCard({ s }: { s: MyStore }) {
   const brand = s.theme.primary ?? "#14183a";
   return (
     <Panel className="group overflow-hidden transition-shadow hover:shadow-lg">
-      <a href={`/store/${s.id}`} className="block">
+      <a href={dash(`/store/${s.id}`)} className="block">
         <div className="relative h-28 overflow-hidden" style={{ background: brand }}>
           <div className="absolute inset-0 opacity-20" style={{ backgroundImage: "radial-gradient(circle at 20% 20%, #fff 0, transparent 40%), radial-gradient(circle at 90% 90%, #F2A900 0, transparent 35%)" }} />
           <div className="absolute bottom-0 left-5 translate-y-1/2">
@@ -22,12 +23,12 @@ function StoreCard({ s }: { s: MyStore }) {
         </div>
         <div className="px-5 pb-5 pt-10">
           <h2 className="font-display text-xl font-bold">{s.name}</h2>
-          <p className="mt-0.5 text-sm text-ink-500">{s.slug}.localhost · you are the {s.role}</p>
+          <p className="mt-0.5 text-sm text-ink-500">{storefrontLabel(s.slug)} · you are the {s.role}</p>
         </div>
       </a>
       <div className="flex border-t border-ink-100 text-sm font-semibold">
-        <a href={`/store/${s.id}`} className="flex-1 px-5 py-3 text-center hover:bg-ink-50">Manage</a>
-        {s.status === "active" && <a href={`http://${s.slug}.localhost:3000`} target="_blank" rel="noreferrer" className="flex-1 border-l border-ink-100 px-5 py-3 text-center hover:bg-ink-50">Open store</a>}
+        <a href={dash(`/store/${s.id}`)} className="flex-1 px-5 py-3 text-center hover:bg-ink-50">Manage</a>
+        {s.status === "active" && <a href={storefrontUrl(s.slug)} target="_blank" rel="noreferrer" className="flex-1 border-l border-ink-100 px-5 py-3 text-center hover:bg-ink-50">Open store</a>}
       </div>
     </Panel>
   );
@@ -49,7 +50,7 @@ export default function Stores() {
       <form onSubmit={create} className="grid items-start gap-4 md:grid-cols-[1fr_1fr_auto]">
         <Input label="Store name" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Himal Handicrafts" autoFocus />
         <Input label="Store address" required pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]" title="3 to 40 characters: a-z, 0-9 and hyphens"
-          value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value.toLowerCase() })} placeholder="himal-handicrafts" hint={`Customers will visit ${f.slug || "your-address"}.localhost`} />
+          value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value.toLowerCase() })} placeholder="himal-handicrafts" hint={`Customers will visit ${storefrontLabel(f.slug || "your-address")}`} />
         <div className="md:pt-[26px]"><Button className="w-full">Create store</Button></div>
         {err && <div className="md:col-span-3"><ErrorText>{err}</ErrorText></div>}
       </form>

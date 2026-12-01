@@ -24,9 +24,10 @@ export function formatPrice(amount: string | number, currency = "NPR") {
   return `${currency === "NPR" ? "Rs." : currency} ${Number(amount).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
 }
 
-/** Server-side storefront fetch; tenant is resolved by the API from the Host header. */
-export async function storefront<T>(path: string, host: string): Promise<T | null> {
-  const r = await fetch(`${SERVER_API}/v1/public${path}`, { headers: { "X-Store-Host": host }, cache: "no-store" });
+/** Server-side storefront fetch; the API resolves the tenant from the slug (path mode) or Host (subdomain mode). */
+export async function storefront<T>(path: string, ctx: { host: string; slug: string | null }): Promise<T | null> {
+  const headers: Record<string, string> = ctx.slug ? { "X-Store-Slug": ctx.slug } : { "X-Store-Host": ctx.host };
+  const r = await fetch(`${SERVER_API}/v1/public${path}`, { headers, cache: "no-store" });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`API ${r.status}`);
   return r.json();

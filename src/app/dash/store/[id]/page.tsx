@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useStoreId } from "@/components/StoreShell";
 import { Badge, Card, PageHeader, Panel } from "@/components/ui";
 import { MyStore, Order, Overview, formatPrice } from "@/lib/api";
+import { dash, storefrontLabel, storefrontUrl } from "@/lib/routes";
 import { call, useLoad } from "@/lib/client";
 
 export default function Home() {
@@ -12,12 +13,12 @@ export default function Home() {
   const { data: orders } = useLoad(() => call<Order[]>("/store/orders?limit=5", { storeId: id }), [id]);
   const [copied, setCopied] = useState(false);
   const store = stores?.find((s) => s.id === id);
-  const url = store ? `http://${store.slug}.localhost:3000` : "";
+  const url = store ? storefrontUrl(store.slug) : "";
 
   const steps = [
-    { done: !!store?.logo_url, text: "Add your logo", href: `/store/${id}/settings` },
-    { done: (ov?.published ?? 0) > 0, text: "Publish your first product", href: `/store/${id}/products` },
-    { done: !!store && (Number(store.shipping_fee) > 0 || store.free_shipping_over !== null), text: "Set your delivery charge", href: `/store/${id}/settings` },
+    { done: !!store?.logo_url, text: "Add your logo", href: dash(`/store/${id}/settings`) },
+    { done: (ov?.published ?? 0) > 0, text: "Publish your first product", href: dash(`/store/${id}/products`) },
+    { done: !!store && (Number(store.shipping_fee) > 0 || store.free_shipping_over !== null), text: "Set your delivery charge", href: dash(`/store/${id}/settings`) },
   ];
   const stats = [
     { label: "New orders", value: ov?.pending_orders ?? "-", warn: !!ov?.pending_orders },
@@ -33,7 +34,7 @@ export default function Home() {
       {store && (
         <Card className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div><p className="text-sm text-ink-500">Your storefront address</p>
-            <a href={url} target="_blank" rel="noreferrer" className="font-display text-xl font-bold underline-offset-2 hover:underline">{store.slug}.localhost:3000</a></div>
+            <a href={url} target="_blank" rel="noreferrer" className="font-display text-xl font-bold underline-offset-2 hover:underline">{storefrontLabel(store.slug)}</a></div>
           <button className="rounded-lg border border-ink-200 px-4 py-2 text-sm font-semibold hover:bg-ink-100"
             onClick={() => { navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1800); }}>{copied ? "Copied" : "Copy link"}</button>
         </Card>
@@ -50,7 +51,7 @@ export default function Home() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <Panel className="overflow-hidden">
-          <div className="flex items-center justify-between border-b border-ink-100 px-5 py-3"><h2 className="font-semibold">Latest orders</h2><a href={`/store/${id}/orders`} className="text-sm font-medium underline">See all</a></div>
+          <div className="flex items-center justify-between border-b border-ink-100 px-5 py-3"><h2 className="font-semibold">Latest orders</h2><a href={dash(`/store/${id}/orders`)} className="text-sm font-medium underline">See all</a></div>
           {!orders?.length ? (
             <p className="px-5 py-12 text-center text-sm text-ink-500">No orders yet. Share your storefront link to get the first one.</p>
           ) : (

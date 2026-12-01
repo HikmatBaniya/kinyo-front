@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { ApiError, BROWSER_API, User } from "./api";
+import { dash } from "./routes";
 
 const KEY = "kinyo_token";
 export const getToken = () => (typeof window === "undefined" ? null : localStorage.getItem(KEY));
@@ -39,8 +40,8 @@ export async function uploadImage(file: File, storeId: string): Promise<string> 
 export function useUser() {
   const [user, setUser] = useState<User | null>(null);
   useEffect(() => {
-    if (!getToken()) { window.location.href = "/login"; return; }
-    call<User>("/auth/me").then(setUser).catch(() => { setToken(null); window.location.href = "/login"; });
+    if (!getToken()) { window.location.href = dash("/login"); return; }
+    call<User>("/auth/me").then(setUser).catch(() => { setToken(null); window.location.href = dash("/login"); });
   }, []);
   return user;
 }

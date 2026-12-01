@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { call, setToken } from "@/lib/client";
 import Logo from "./Logo";
+import { dash, marketingUrl } from "@/lib/routes";
 import { Button, ErrorText, Input } from "./ui";
 
 export default function AuthForm({ mode }: { mode: "login" | "register" }) {
@@ -17,14 +18,14 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
     try {
       const r = await call<{ access_token: string }>(`/auth/${mode}`, { body: login ? { email: f.email, password: f.password } : f });
       setToken(r.access_token);
-      window.location.href = "/";
+      window.location.href = dash("/");
     } catch (e) { setErr((e as Error).message); setBusy(false); }
   }
 
   return (
     <div className="grid min-h-screen lg:grid-cols-[1fr_1.1fr]">
       <div className="flex flex-col justify-center px-6 py-12 sm:px-14">
-        <a href={`http://localhost:3000`} className="mb-12"><Logo /></a>
+        <a href={marketingUrl()} className="mb-12"><Logo /></a>
         <h1 className="text-4xl font-bold">{login ? "Welcome back" : "Open your store"}</h1>
         <p className="mt-2 max-w-sm text-ink-500">{login ? "Log in to manage your products, stock and domains." : "Create an account first. Your first store takes about a minute."}</p>
         <form onSubmit={submit} className="mt-8 max-w-sm space-y-4">
@@ -36,8 +37,8 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
           <Button disabled={busy} className="w-full py-3">{busy ? "Please wait…" : login ? "Log in" : "Create account"}</Button>
         </form>
         <p className="mt-6 text-sm text-ink-500">
-          {login ? <>New to Kinyo? <a className="font-semibold text-ink-900 underline" href="/register">Create an account</a></>
-            : <>Already selling here? <a className="font-semibold text-ink-900 underline" href="/login">Log in</a></>}
+          {login ? <>New to Kinyo? <a className="font-semibold text-ink-900 underline" href={dash("/register")}>Create an account</a></>
+            : <>Already selling here? <a className="font-semibold text-ink-900 underline" href={dash("/login")}>Log in</a></>}
         </p>
       </div>
       <div className="relative hidden overflow-hidden bg-ink-900 lg:block">

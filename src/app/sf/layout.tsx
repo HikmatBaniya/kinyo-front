@@ -1,7 +1,9 @@
-import { headers } from "next/headers";
 import CartProvider from "@/components/storefront/CartProvider";
 import Header from "@/components/storefront/Header";
+import { StorePrefixProvider } from "@/components/storefront/StorePrefix";
 import Tracker from "@/components/storefront/Tracker";
+import { getStoreCtx } from "@/lib/server";
+import { marketingUrl } from "@/lib/routes";
 import { Store, Template, storefront } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
@@ -13,12 +15,13 @@ const look: Record<Template, { r: string; page: string }> = {
 };
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
-  const host = (await headers()).get("x-store-host") ?? "";
-  const store = await storefront<Store>("/store", host);
+  const ctx = await getStoreCtx();
+  const store = await storefront<Store>("/store", ctx);
   if (!store) return <>{children}</>;
   const brand = store.theme.primary ?? "#14183a";
   const template = (store.theme.template ?? "market") as Template;
   return (
+    <StorePrefixProvider value={ctx.prefix}>
     <CartProvider>
       <Tracker />
       <div style={{ ["--brand" as string]: brand, ["--r" as string]: look[template].r }} className={`flex min-h-screen flex-col ${look[template].page}`}>
@@ -28,11 +31,12 @@ export default async function StoreLayout({ children }: { children: React.ReactN
         <footer className="border-t border-ink-100 bg-white">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-5 py-6 text-sm text-ink-500">
             <span className="font-semibold text-ink-800">{store.name}</span>
-            <span>Pay with cash when your order arrives · <a href="/track" className="font-semibold text-ink-700 underline">Track an order</a></span>
-            <span>Store by <a className="font-semibold text-ink-700" href="http://localhost:3000">kinyo</a></span>
+            <span>Pay with cash when your order arrives · <a href={`${ctx.prefix}/track`} className="font-semibold text-ink-700 underline">Track an order</a></span>
+            <span>Store by <a className="font-semibold text-ink-700" href={marketingUrl()}>kinyo</a></span>
           </div>
         </footer>
       </div>
     </CartProvider>
+    </StorePrefixProvider>
   );
 }

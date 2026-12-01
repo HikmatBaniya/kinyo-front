@@ -3,9 +3,11 @@ import { useState } from "react";
 import { Placeholder } from "@/components/ui";
 import { formatPrice, mediaUrl } from "@/lib/api";
 import { useCart } from "@/components/storefront/CartProvider";
+import { usePrefix } from "@/components/storefront/StorePrefix";
 
 export default function CartPage() {
   const { cart, setQty } = useCart();
+  const prefix = usePrefix();
   const [err, setErr] = useState("");
   if (!cart) return <p className="py-24 text-center text-ink-500">Loading your cart…</p>;
   if (!cart.lines.length)
@@ -13,7 +15,7 @@ export default function CartPage() {
       <div className="py-24 text-center">
         <h1 className="text-3xl font-bold">Your cart is empty</h1>
         <p className="mt-2 text-ink-500">Add something you like and it will wait here.</p>
-        <a href="/" className="mt-6 inline-block px-6 py-3 font-semibold text-white" style={{ background: "var(--brand)", borderRadius: "var(--r)" }}>Browse products</a>
+        <a href={`${prefix}/`} className="mt-6 inline-block px-6 py-3 font-semibold text-white" style={{ background: "var(--brand)", borderRadius: "var(--r)" }}>Browse products</a>
       </div>
     );
   const blocked = cart.lines.some((l) => !l.ok);
@@ -27,13 +29,13 @@ export default function CartPage() {
         <ul className="divide-y divide-ink-100 border-y border-ink-100">
           {cart.lines.map((l) => (
             <li key={l.variant_id} className="flex gap-4 py-5">
-              <a href={`/products/${l.product_slug}`} className="h-24 w-20 shrink-0 overflow-hidden bg-ink-100" style={{ borderRadius: "var(--r)" }}>
+              <a href={`${prefix}/products/${l.product_slug}`} className="h-24 w-20 shrink-0 overflow-hidden bg-ink-100" style={{ borderRadius: "var(--r)" }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {l.image ? <img src={mediaUrl(l.image)} alt="" className="h-full w-full object-cover" /> : <Placeholder text={l.product_title} className="!text-xl" />}
               </a>
               <div className="flex flex-1 flex-col justify-between">
                 <div className="flex justify-between gap-3">
-                  <div><a href={`/products/${l.product_slug}`} className="font-semibold">{l.product_title}</a>
+                  <div><a href={`${prefix}/products/${l.product_slug}`} className="font-semibold">{l.product_title}</a>
                     {l.variant_title !== "Default" && <p className="text-sm text-ink-500">{l.variant_title}</p>}
                     {!l.ok && <p className="mt-1 text-sm font-medium text-magenta-600">{l.available === 0 ? "Sold out" : `Only ${l.available} left`}. Lower the quantity or remove it.</p>}</div>
                   <p className="tnum font-semibold">{formatPrice(l.line_total)}</p>
@@ -60,7 +62,7 @@ export default function CartPage() {
           <div className="flex justify-between border-t border-ink-100 pt-3 text-base font-semibold"><dt>Pay on delivery</dt><dd>{formatPrice(cart.total)}</dd></div>
         </dl>
         {toFree > 0 && Number(cart.shipping) > 0 && <p className="mt-3 rounded-lg bg-marigold-100 px-3 py-2 text-xs text-marigold-600">Add {formatPrice(toFree)} more for free delivery.</p>}
-        <a href={blocked ? undefined : "/checkout"} aria-disabled={blocked}
+        <a href={blocked ? undefined : `${prefix}/checkout`} aria-disabled={blocked}
           className={`mt-5 block py-3.5 text-center font-semibold text-white ${blocked ? "pointer-events-none opacity-40" : ""}`} style={{ background: "var(--brand)", borderRadius: "var(--r)" }}>Checkout</a>
         <p className="mt-3 text-center text-xs text-ink-500">You pay in cash when the order arrives.</p>
       </aside>

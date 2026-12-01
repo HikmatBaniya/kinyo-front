@@ -1,4 +1,4 @@
-import { headers } from "next/headers";
+import { getStoreCtx } from "@/lib/server";
 import { notFound } from "next/navigation";
 import Gallery from "@/components/Gallery";
 import VariantPicker from "@/components/VariantPicker";
@@ -6,12 +6,12 @@ import { Product, Store, storefront } from "@/lib/api";
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const host = (await headers()).get("x-store-host") ?? "";
-  const [store, p] = await Promise.all([storefront<Store>("/store", host), storefront<Product>(`/products/${slug}`, host)]);
+  const ctx = await getStoreCtx();
+  const [store, p] = await Promise.all([storefront<Store>("/store", ctx), storefront<Product>(`/products/${slug}`, ctx)]);
   if (!store || !p) notFound();
   return (
     <>
-      <a href="/" className="mb-6 inline-block text-sm font-medium text-ink-600 hover:text-ink-900">‹ All products</a>
+      <a href={`${ctx.prefix}/`} className="mb-6 inline-block text-sm font-medium text-ink-600 hover:text-ink-900">‹ All products</a>
       <div className="grid gap-10 md:grid-cols-[1.1fr_1fr]">
         <Gallery images={p.images} title={p.title} />
         <div className="md:pt-4">

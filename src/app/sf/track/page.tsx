@@ -1,19 +1,21 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Order, formatPrice } from "@/lib/api";
-import { sf } from "@/components/storefront/CartProvider";
+import { ordersKey, sf } from "@/components/storefront/CartProvider";
+import { usePrefix } from "@/components/storefront/StorePrefix";
 
 const label: Record<string, string> = { pending: "Order placed", confirmed: "Confirmed", out_for_delivery: "Out for delivery", delivered: "Delivered", cancelled: "Cancelled" };
 const field = "w-full border border-ink-200 bg-white px-3 py-2.5 focus:border-ink-700 focus:outline-none focus:ring-2 focus:ring-marigold-500/40";
 
 export default function Track() {
+  const prefix = usePrefix();
   const [mine, setMine] = useState<Order[] | null>(null);
   const [num, setNum] = useState("");
   const [phone, setPhone] = useState("");
   const [err, setErr] = useState("");
 
   useEffect(() => {
-    const seen = JSON.parse(localStorage.getItem("kinyo_orders") ?? "[]") as { number: number; phone: string }[];
+    const seen = JSON.parse(localStorage.getItem(ordersKey()) ?? "[]") as { number: number; phone: string }[];
     Promise.all(seen.map((o) => sf<Order>(`/orders/${o.number}?phone=${encodeURIComponent(o.phone)}`).then((r) => (r.ok ? { ...r.data, phone: o.phone } : null))))
       .then((list) => setMine(list.filter(Boolean) as Order[]));
   }, []);
@@ -22,7 +24,7 @@ export default function Track() {
     e.preventDefault();
     const n = num.replace(/\D/g, "");
     if (!n) return setErr("Enter the order number from your confirmation, like 1001.");
-    window.location.href = `/order/${n}?phone=${encodeURIComponent(phone)}`;
+    window.location.href = `${prefix}/order/${n}?phone=${encodeURIComponent(phone)}`;
   }
 
   return (
@@ -42,7 +44,7 @@ export default function Track() {
           <ul className="mt-3 divide-y divide-ink-100 border-y border-ink-100">
             {mine.map((o) => (
               <li key={o.number}>
-                <a href={`/order/${o.number}?phone=${encodeURIComponent(o.phone)}`} className="flex items-center justify-between py-4 hover:bg-ink-50">
+                <a href={`${prefix}/order/${o.number}?phone=${encodeURIComponent(o.phone)}`} className="flex items-center justify-between py-4 hover:bg-ink-50">
                   <div><p className="font-semibold">Order #{o.number}</p><p className="text-sm text-ink-500">{new Date(o.created_at).toLocaleDateString()} · {formatPrice(o.total)}</p></div>
                   <span className="rounded-full bg-ink-100 px-3 py-1 text-sm font-medium">{label[o.status]}</span>
                 </a>

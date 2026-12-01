@@ -1,29 +1,31 @@
 "use client";
 import { useState } from "react";
 import { formatPrice } from "@/lib/api";
-import { detailText, sf, useCart } from "@/components/storefront/CartProvider";
+import { cartKey, detailText, ordersKey, sf, useCart } from "@/components/storefront/CartProvider";
+import { usePrefix } from "@/components/storefront/StorePrefix";
 
 const field = "w-full border border-ink-200 bg-white px-3 py-2.5 focus:border-ink-700 focus:outline-none focus:ring-2 focus:ring-marigold-500/40";
 
 export default function Checkout() {
   const { cart, clear, refresh } = useCart();
+  const prefix = usePrefix();
   const [f, setF] = useState({ name: "", phone: "", email: "", address: "", city: "", notes: "" });
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
 
   if (!cart) return <p className="py-24 text-center text-ink-500">Loading…</p>;
-  if (!cart.lines.length) return <div className="py-24 text-center"><p className="text-xl font-semibold">Your cart is empty</p><a href="/" className="mt-3 inline-block underline">Back to the store</a></div>;
+  if (!cart.lines.length) return <div className="py-24 text-center"><p className="text-xl font-semibold">Your cart is empty</p><a href={`${prefix}/`} className="mt-3 inline-block underline">Back to the store</a></div>;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
-    const token = localStorage.getItem("kinyo_cart_token");
+    const token = localStorage.getItem(cartKey());
     const r = await sf<{ number: number }>("/checkout", { method: "POST", token, json: { ...f, email: f.email || null } });
     if (r.ok) {
-      const seen = JSON.parse(localStorage.getItem("kinyo_orders") ?? "[]") as { number: number; phone: string }[];
-      localStorage.setItem("kinyo_orders", JSON.stringify([{ number: r.data.number, phone: f.phone }, ...seen.filter((o) => o.number !== r.data.number)].slice(0, 10)));
+      const seen = JSON.parse(localStorage.getItem(ordersKey()) ?? "[]") as { number: number; phone: string }[];
+      localStorage.setItem(ordersKey(), JSON.stringify([{ number: r.data.number, phone: f.phone }, ...seen.filter((o) => o.number !== r.data.number)].slice(0, 10)));
       clear();
-      window.location.href = `/order/${r.data.number}?phone=${encodeURIComponent(f.phone)}&new=1`;
+      window.location.href = `${prefix}/order/${r.data.number}?phone=${encodeURIComponent(f.phone)}&new=1`;
       return;
     }
     setErr(detailText(r.data.detail));
@@ -35,7 +37,7 @@ export default function Checkout() {
     <div className="grid gap-10 lg:grid-cols-[1fr_360px]">
       <form onSubmit={submit} className="space-y-5">
         <h1 className="text-3xl font-bold">Delivery details</h1>
-        {err && <p role="alert" className="bg-magenta-100 px-3 py-2 text-sm text-magenta-600" style={{ borderRadius: "var(--r)" }}>{err} {err.includes("no longer available") && <a href="/cart" className="font-semibold underline">Review your cart</a>}</p>}
+        {err && <p role="alert" className="bg-magenta-100 px-3 py-2 text-sm text-magenta-600" style={{ borderRadius: "var(--r)" }}>{err} {err.includes("no longer available") && <a href={`${prefix}/cart`} className="font-semibold underline">Review your cart</a>}</p>}
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-sm"><span className="mb-1.5 block font-medium">Full name</span><input required className={field} style={{ borderRadius: "var(--r)" }} value={f.name} onChange={set("name")} autoComplete="name" /></label>
           <label className="block text-sm"><span className="mb-1.5 block font-medium">Phone number</span><input required inputMode="tel" className={field} style={{ borderRadius: "var(--r)" }} value={f.phone} onChange={set("phone")} autoComplete="tel" placeholder="98XXXXXXXX" /><span className="mt-1 block text-xs text-ink-500">The seller calls this number before delivery.</span></label>

@@ -1,7 +1,7 @@
 import Logo from "@/components/Logo";
+import { appUrl } from "@/lib/routes";
 
-const app = process.env.PLATFORM_APP_HOST ?? "app.localhost";
-const base = `http://${app}:3000`;
+const base = appUrl();
 
 const thread = [
   { me: false, t: "dai yo kurta ko price kati ho?" },

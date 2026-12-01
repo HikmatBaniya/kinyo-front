@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import Logo from "./Logo";
+import { dash, marketingUrl, storefrontUrl } from "@/lib/routes";
 import { MyStore, Overview, mediaUrl } from "@/lib/api";
 import { call, setToken, useLoad, useUser } from "@/lib/client";
 
@@ -29,7 +30,7 @@ export default function Shell({ children, storeId, path, title }: { children: Re
   if (!user) return <div className="grid min-h-screen place-items-center text-ink-500">Loading…</div>;
 
   const store = stores?.find((s) => s.id === storeId);
-  const base = `/store/${storeId}`;
+  const base = dash(`/store/${storeId}`);
   const here = path ?? "";
   const initials = user.full_name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
@@ -47,9 +48,9 @@ export default function Shell({ children, storeId, path, title }: { children: Re
   return (
     <div className="min-h-screen lg:flex lg:h-screen lg:overflow-hidden">
       <aside className={`${open ? "block" : "hidden"} border-r border-ink-200 bg-white lg:flex lg:h-full lg:w-[236px] lg:shrink-0 lg:flex-col`}>
-        <div className="hidden h-14 items-center px-5 lg:flex"><a href="/"><Logo /></a></div>
+        <div className="hidden h-14 items-center px-5 lg:flex"><a href={dash("/")}><Logo /></a></div>
         <nav className="flex-1 overflow-y-auto px-3 pb-4">
-          <Item href="/" label="All stores" icon="stores" active={here === "/"} />
+          <Item href={dash("/")} label="All stores" icon="stores" active={here === "/"} />
           {storeId && stores && (
             <>
               {section("Store")}
@@ -58,7 +59,7 @@ export default function Shell({ children, storeId, path, title }: { children: Re
                   // eslint-disable-next-line @next/next/no-img-element
                   ? <img src={mediaUrl(store.logo_url)} alt="" className="h-8 w-8 rounded-md bg-white object-contain" />
                   : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-sm font-bold text-white" style={{ background: store?.theme.primary ?? "#14183a" }}>{store?.name.slice(0, 1).toUpperCase()}</span>}
-                <select aria-label="Switch store" value={storeId} onChange={(e) => (window.location.href = `/store/${e.target.value}`)}
+                <select aria-label="Switch store" value={storeId} onChange={(e) => (window.location.href = dash(`/store/${e.target.value}`))}
                   className="min-w-0 flex-1 cursor-pointer truncate border-0 bg-transparent p-0 text-sm font-semibold text-ink-900 focus:ring-0">
                   {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
@@ -73,12 +74,12 @@ export default function Shell({ children, storeId, path, title }: { children: Re
               </div>
             </>
           )}
-          {user.is_platform_admin && <>{section("Platform")}<Item href="/admin" label="All stores on Kinyo" icon="shield" active={here === "/admin"} /></>}
+          {user.is_platform_admin && <>{section("Platform")}<Item href={dash("/admin")} label="All stores on Kinyo" icon="shield" active={here === "/admin"} /></>}
         </nav>
         <div className="flex items-center gap-3 border-t border-ink-200 p-3">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink-900 text-xs font-bold text-white">{initials}</span>
           <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{user.full_name}</p><p className="truncate text-xs text-ink-500">{user.email}</p></div>
-          <button onClick={() => { setToken(null); window.location.href = "/login"; }} aria-label="Log out" title="Log out" className="rounded-md p-2 text-ink-500 hover:bg-ink-100 hover:text-ink-900"><Icon d={I.out} /></button>
+          <button onClick={() => { setToken(null); window.location.href = dash("/login"); }} aria-label="Log out" title="Log out" className="rounded-md p-2 text-ink-500 hover:bg-ink-100 hover:text-ink-900"><Icon d={I.out} /></button>
         </div>
       </aside>
 
@@ -91,7 +92,7 @@ export default function Shell({ children, storeId, path, title }: { children: Re
             </nav>
           </div>
           {store?.status === "active" && (
-            <a href={`http://${store.slug}.localhost:3000`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-sm font-semibold hover:bg-ink-50"><Icon d={I.ext} s={15} />View storefront</a>
+            <a href={storefrontUrl(store.slug)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-sm font-semibold hover:bg-ink-50"><Icon d={I.ext} s={15} />View storefront</a>
           )}
         </header>
         <main className="px-5 py-8 lg:px-8"><div className="mx-auto max-w-6xl">{children}</div></main>
