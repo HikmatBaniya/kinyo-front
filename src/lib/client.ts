@@ -1,0 +1,48 @@
+"use client";
+import { useEffect, useState } from "react";
+import { ApiError, BROWSER_API, User } from "./api";
+
+const KEY = "kinyo_token";
+export const getToken = () => (typeof window === "undefined" ? null : localStorage.getItem(KEY));
+export const setToken = (t: string | null) => (t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY));
+
+export async function call<T>(path: string, opts: { method?: string; body?: unknown; storeId?: string } = {}): Promise<T> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (opts.storeId) headers["X-Store-Id"] = opts.storeId;
+  const r = await fetch(`${BROWSER_API}/v1${path}`, {
+    method: opts.method ?? (opts.body ? "POST" : "GET"),
+    headers,
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  if (r.status === 204) return undefined as T;
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const d = data.detail;
+    const msg = typeof d === "string" ? d : Array.isArray(d) ? d.map((e: { loc: string[]; msg: string }) => `${e.loc.slice(1).join(".")}: ${e.msg}`).join("; ") : "Request failed";
+    throw new ApiError(r.status, msg);
+  }
+  return data as T;
+}
+
+/** Loads the signed-in user or redirects to /login. */
+export function useUser() {
+  const [user, setUser] = useState<User | null>(null);
+  useEffect(() => {
+    if (!getToken()) { window.location.href = "/login"; return; }
+    call<User>("/auth/me").then(setUser).catch(() => { setToken(null); window.location.href = "/login"; });
+  }, []);
+  return user;
+}
+
+export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState("");
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    fn().then(setData).catch((e) => setError(e.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [...deps, tick]);
+  return { data, error, reload: () => setTick((t) => t + 1) };
+}
