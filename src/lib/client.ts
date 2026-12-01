@@ -1,7 +1,19 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, BROWSER_API, User } from "./api";
 import { dash } from "./routes";
+
+/** Run an async action at most once at a time: `run` ignores calls while one is in flight. */
+export function useBusy() {
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const run = useCallback(async <T,>(fn: () => Promise<T>): Promise<T | undefined> => {
+    if (lock.current) return undefined;
+    lock.current = true; setBusy(true);
+    try { return await fn(); } finally { lock.current = false; setBusy(false); }
+  }, []);
+  return [busy, run] as const;
+}
 
 const KEY = "kinyo_token";
 export const getToken = () => (typeof window === "undefined" ? null : localStorage.getItem(KEY));

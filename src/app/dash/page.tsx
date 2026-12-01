@@ -4,7 +4,7 @@ import Shell from "@/components/Shell";
 import { Badge, Button, ErrorText, Input, PageHeader, Panel } from "@/components/ui";
 import { MyStore, mediaUrl } from "@/lib/api";
 import { dash, storefrontLabel, storefrontUrl } from "@/lib/routes";
-import { call, useLoad } from "@/lib/client";
+import { call, useBusy, useLoad } from "@/lib/client";
 
 function StoreCard({ s }: { s: MyStore }) {
   const brand = s.theme.primary ?? "#14183a";
@@ -40,10 +40,13 @@ export default function Stores() {
   const [err, setErr] = useState("");
   const [adding, setAdding] = useState(false);
 
+  const [busy, run] = useBusy();
   async function create(e: React.FormEvent) {
     e.preventDefault(); setErr("");
-    try { await call("/stores", { body: f }); setF({ name: "", slug: "" }); setAdding(false); reload(); }
-    catch (e) { setErr((e as Error).message); }
+    await run(async () => {
+      try { await call("/stores", { body: f }); setF({ name: "", slug: "" }); setAdding(false); reload(); }
+      catch (e) { setErr((e as Error).message); }
+    });
   }
   const form = (
     <Panel className="mb-6 p-6">
@@ -51,7 +54,7 @@ export default function Stores() {
         <Input label="Store name" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Himal Handicrafts" autoFocus />
         <Input label="Store address" required pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]" title="3 to 40 characters: a-z, 0-9 and hyphens"
           value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value.toLowerCase() })} placeholder="himal-handicrafts" hint={`Customers will visit ${storefrontLabel(f.slug || "your-address")}`} />
-        <div className="md:pt-[26px]"><Button className="w-full">Create store</Button></div>
+        <div className="md:pt-[26px]"><Button busy={busy} className="w-full">{busy ? "Creating…" : "Create store"}</Button></div>
         {err && <div className="md:col-span-3"><ErrorText>{err}</ErrorText></div>}
       </form>
     </Panel>

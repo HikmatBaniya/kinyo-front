@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useStoreId } from "@/components/StoreShell";
 import { Button, Card, ErrorText, Input, PageHeader } from "@/components/ui";
 import { MyStore, Template, mediaUrl } from "@/lib/api";
-import { call, uploadImage, useLoad } from "@/lib/client";
+import { call, uploadImage, useBusy, useLoad } from "@/lib/client";
 
 const swatches = ["#14183a", "#b8145a", "#1f7a4d", "#c2410c", "#0e5a8a", "#6d28d9"];
 const templates: { key: Template; name: string; blurb: string }[] = [
@@ -43,21 +43,24 @@ export default function Settings() {
     try { setF({ ...f, logo: await uploadImage(file, id) }); } catch (e) { setErr((e as Error).message); }
     setUp(false);
   }
+  const [busy, run] = useBusy();
   async function save(e: React.FormEvent) {
     e.preventDefault(); setMsg(""); setErr("");
-    try {
-      await call("/store/settings", { method: "PATCH", storeId: id, body: {
-        name: f.name, logo_url: f.logo, shipping_fee: f.fee || "0", free_shipping_over: f.free || null,
-        theme: { template: f.template, primary: f.primary, tagline: f.tagline },
-      } });
-      setMsg("Saved. Your storefront is updated."); reload();
-    } catch (e) { setErr((e as Error).message); }
+    await run(async () => {
+      try {
+        await call("/store/settings", { method: "PATCH", storeId: id, body: {
+          name: f.name, logo_url: f.logo, shipping_fee: f.fee || "0", free_shipping_over: f.free || null,
+          theme: { template: f.template, primary: f.primary, tagline: f.tagline },
+        } });
+        setMsg("Saved. Your storefront is updated."); reload();
+      } catch (e) { setErr((e as Error).message); }
+    });
   }
 
   return (
     <form onSubmit={save}>
       <PageHeader title="Brand and theme" sub="How your storefront looks and what delivery costs.">
-        <Button variant="accent">Save changes</Button>
+        <Button variant="accent" busy={busy}>{busy ? "Saving…" : "Save changes"}</Button>
       </PageHeader>
       <ErrorText>{err}</ErrorText>
       {msg && <p role="status" className="mb-4 rounded-lg bg-leaf-100 px-3 py-2 text-sm text-leaf-600">{msg}</p>}

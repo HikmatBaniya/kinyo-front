@@ -1,13 +1,16 @@
 "use client";
 import { useState } from "react";
+import { useBusy } from "@/lib/client";
+import { Spinner } from "../ui";
 import { useCart } from "./CartProvider";
 
 export default function QuickAdd({ variantId }: { variantId: string }) {
   const { add } = useCart();
   const [err, setErr] = useState("");
+  const [busy, run] = useBusy();
   return (
     <div>
-      <button type="button" onClick={async () => setErr((await add(variantId)) ?? "")} className="w-full rounded-md py-1.5 text-sm font-bold text-white" style={{ background: "var(--brand)" }}>Add to cart</button>
+      <button type="button" disabled={busy} aria-busy={busy} onClick={() => run(async () => setErr((await add(variantId)) ?? ""))} className="flex w-full items-center justify-center gap-2 rounded-md py-1.5 text-sm font-bold text-white disabled:opacity-70" style={{ background: "var(--brand)" }}>{busy ? <><Spinner />Adding…</> : "Add to cart"}</button>
       {err && <p role="alert" className="mt-1 text-xs text-magenta-600">{err}</p>}
     </div>
   );

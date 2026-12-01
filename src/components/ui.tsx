@@ -1,6 +1,27 @@
-import { ButtonHTMLAttributes, InputHTMLAttributes } from "react";
+"use client";
+import { ButtonHTMLAttributes, InputHTMLAttributes, MouseEvent, useRef, useState } from "react";
 
-type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "accent" | "ghost" | "danger" };
+export function Spinner({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg className={`animate-spin motion-reduce:animate-none ${className}`} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity=".25" strokeWidth="3" />
+      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function PageLoading({ label = "Loading…" }: { label?: string }) {
+  return <div role="status" className="flex items-center justify-center gap-3 py-24 text-ink-500"><Spinner className="h-5 w-5" />{label}</div>;
+}
+
+type BtnProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> & {
+  variant?: "primary" | "accent" | "ghost" | "danger";
+  /** Show the spinner and block clicks (for form submit buttons). */
+  busy?: boolean;
+  /** If this returns a promise the button locks itself, with a spinner, until it settles. */
+  onClick?: (e: MouseEvent<HTMLButtonElement>) => void | Promise<unknown>;
+};
+
 const variants = {
   primary: "bg-ink-900 text-white hover:bg-ink-700",
   accent: "bg-marigold-500 text-ink-950 hover:bg-marigold-400",
@@ -8,12 +29,29 @@ const variants = {
   danger: "bg-magenta-600 text-white hover:bg-magenta-600/90",
 };
 
-export function Button({ variant = "primary", className = "", ...p }: BtnProps) {
+export function Button({ variant = "primary", className = "", busy, onClick, disabled, children, ...p }: BtnProps) {
+  const [pending, setPending] = useState(false);
+  const lock = useRef(false);
+  const working = !!busy || pending;
+  async function click(e: MouseEvent<HTMLButtonElement>) {
+    if (lock.current) return; // a second click before the first request settles is ignored
+    const r = onClick?.(e);
+    if (r instanceof Promise) {
+      lock.current = true; setPending(true);
+      try { await r; } finally { lock.current = false; setPending(false); }
+    }
+  }
   return (
     <button
       {...p}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${className}`}
-    />
+      onClick={onClick ? click : undefined}
+      disabled={disabled || working}
+      aria-busy={working || undefined}
+      className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${variants[variant]} ${className}`}
+    >
+      {working && <Spinner />}
+      {children}
+    </button>
   );
 }
 

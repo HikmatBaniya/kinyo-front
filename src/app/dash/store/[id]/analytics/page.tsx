@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useStoreId } from "@/components/StoreShell";
-import { ErrorText, PageHeader, Panel } from "@/components/ui";
+import { ErrorText, PageHeader, PageLoading, Panel } from "@/components/ui";
 import { Analytics, formatPrice } from "@/lib/api";
 import { call, useLoad } from "@/lib/client";
 
@@ -84,7 +84,7 @@ export default function AnalyticsPage() {
         </div>
       </PageHeader>
       <ErrorText>{error.includes("Insufficient") ? "Analytics are only visible to owners and managers." : error}</ErrorText>
-      {!a ? !error && <p className="text-ink-500">Loading…</p> : (
+      {!a ? !error && <PageLoading /> : (
         <div className="space-y-6">
           <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-ink-200 bg-ink-200 lg:grid-cols-5">
             {kpis!.map((k) => (

@@ -38,10 +38,10 @@ export default function Header({ store, template }: { store: Store; template: Te
   if (template === "boutique")
     return (
       <header className="border-b border-ink-100 bg-white">
-        <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-4 px-5 py-6">
-          <Search className="max-w-[220px]" />
-          <Brand store={store} template={template} />
-          <div className="flex justify-end"><CartLink /></div>
+        <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 px-5 py-4 md:grid-cols-[1fr_auto_1fr] md:py-6">
+          <div className="order-3 col-span-2 md:order-1 md:col-span-1 md:max-w-[220px]"><Search /></div>
+          <div className="order-1 md:order-2"><Brand store={store} template={template} /></div>
+          <div className="order-2 flex justify-end md:order-3"><CartLink /></div>
         </div>
       </header>
     );

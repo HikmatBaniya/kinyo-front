@@ -13,7 +13,7 @@ export default function Admin() {
       <PageHeader title="Platform stores" sub={data ? `${data.length} stores, ${pending} waiting for approval` : undefined} />
       <ErrorText>{error}</ErrorText>
       <Panel className="overflow-hidden">
-        <table className="w-full text-left text-sm">
+        <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm">
           <thead className="bg-ink-50 text-ink-500"><tr><th className="px-5 py-3 font-medium">Store</th><th className="font-medium">Address</th><th className="font-medium">Status</th><th /></tr></thead>
           <tbody className="divide-y divide-ink-100">
             {data?.map((s) => (
@@ -29,7 +29,7 @@ export default function Admin() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {data?.length === 0 && <p className="p-8 text-center text-ink-500">No stores have registered yet.</p>}
       </Panel>
     </Shell>

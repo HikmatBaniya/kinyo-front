@@ -4,12 +4,15 @@ import { Placeholder } from "@/components/ui";
 import { formatPrice, mediaUrl } from "@/lib/api";
 import { useCart } from "@/components/storefront/CartProvider";
 import { usePrefix } from "@/components/storefront/StorePrefix";
+import { useBusy } from "@/lib/client";
+import { PageLoading } from "@/components/ui";
 
 export default function CartPage() {
   const { cart, setQty } = useCart();
   const prefix = usePrefix();
+  const [busy, run] = useBusy();
   const [err, setErr] = useState("");
-  if (!cart) return <p className="py-24 text-center text-ink-500">Loading your cart…</p>;
+  if (!cart) return <PageLoading label="Loading your cart…" />;
   if (!cart.lines.length)
     return (
       <div className="py-24 text-center">
@@ -42,11 +45,11 @@ export default function CartPage() {
                 </div>
                 <div className="flex items-center gap-4">
                   <div className="flex items-center rounded-lg border border-ink-200" role="group" aria-label={`Quantity of ${l.product_title}`}>
-                    <button className="px-3 py-1.5" aria-label="Fewer" onClick={async () => setErr((await setQty(l.variant_id, l.quantity - 1)) ?? "")}>−</button>
+                    <button className="px-3 py-1.5 disabled:opacity-30" aria-label="Fewer" disabled={busy} onClick={() => run(async () => setErr((await setQty(l.variant_id, l.quantity - 1)) ?? ""))}>−</button>
                     <span className="tnum w-8 text-center">{l.quantity}</span>
-                    <button className="px-3 py-1.5 disabled:opacity-30" aria-label="More" disabled={l.available !== null && l.quantity >= l.available} onClick={async () => setErr((await setQty(l.variant_id, l.quantity + 1)) ?? "")}>+</button>
+                    <button className="px-3 py-1.5 disabled:opacity-30" aria-label="More" disabled={busy || (l.available !== null && l.quantity >= l.available)} onClick={() => run(async () => setErr((await setQty(l.variant_id, l.quantity + 1)) ?? ""))}>+</button>
                   </div>
-                  <button className="text-sm text-ink-500 underline" onClick={async () => setErr((await setQty(l.variant_id, 0)) ?? "")}>Remove</button>
+                  <button className="text-sm text-ink-500 underline disabled:opacity-40" disabled={busy} onClick={() => run(async () => setErr((await setQty(l.variant_id, 0)) ?? ""))}>Remove</button>
                   <span className="tnum ml-auto text-sm text-ink-500">{formatPrice(l.unit_price)} each</span>
                 </div>
               </div>

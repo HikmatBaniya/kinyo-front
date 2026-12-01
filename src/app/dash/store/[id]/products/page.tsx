@@ -4,7 +4,7 @@ import { useStoreId } from "@/components/StoreShell";
 import { Badge, Button, ErrorText, Input, PageHeader, Panel, Placeholder } from "@/components/ui";
 import PhotoManager from "@/components/PhotoManager";
 import { Product, formatPrice, mediaUrl } from "@/lib/api";
-import { call, useLoad } from "@/lib/client";
+import { call, useBusy, useLoad } from "@/lib/client";
 
 const blank = { title: "", description: "", images: [] as string[], sku: "", price: "", on_hand: "0", publish: true };
 const LOW = 3;
@@ -30,15 +30,18 @@ export default function Products() {
     { label: "Running low", value: variants.filter((v) => v.track_inventory && v.on_hand - v.reserved <= LOW).length, warn: true },
   ];
 
+  const [busy, run] = useBusy();
   async function create(e: React.FormEvent) {
     e.preventDefault(); setErr("");
-    try {
-      await call("/store/products", { storeId: id, body: {
-        title: f.title, description: f.description, status: f.publish ? "published" : "draft",
-        images: f.images, variants: [{ sku: f.sku, price: f.price, on_hand: Number(f.on_hand) }],
-      } });
-      setF(blank); setAdding(false); reload();
-    } catch (e) { setErr((e as Error).message); }
+    await run(async () => {
+      try {
+        await call("/store/products", { storeId: id, body: {
+          title: f.title, description: f.description, status: f.publish ? "published" : "draft",
+          images: f.images, variants: [{ sku: f.sku, price: f.price, on_hand: Number(f.on_hand) }],
+        } });
+        setF(blank); setAdding(false); reload();
+      } catch (e) { setErr((e as Error).message); }
+    });
   }
   async function stock(variantId: string, value: string) {
     setErr("");
@@ -84,7 +87,7 @@ export default function Products() {
             <Input label="Price (Rs.)" required type="number" min="0" step="0.01" value={f.price} onChange={set("price")} />
             <Input label="Stock on hand" type="number" min="0" value={f.on_hand} onChange={set("on_hand")} />
             <label className="flex items-end gap-2 pb-2.5 text-sm"><input type="checkbox" className="h-4 w-4 accent-ink-900" checked={f.publish} onChange={(e) => setF({ ...f, publish: e.target.checked })} />Show on storefront right away</label>
-            <div className="md:col-span-2"><Button>Save product</Button></div>
+            <div className="md:col-span-2"><Button busy={busy}>{busy ? "Saving…" : "Save product"}</Button></div>
           </form>
         </Panel>
       )}

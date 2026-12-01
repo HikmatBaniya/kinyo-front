@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
 import { Variant, formatPrice } from "@/lib/api";
+import { useBusy } from "@/lib/client";
+import { Spinner } from "./ui";
 import { useCart } from "./storefront/CartProvider";
 
 export default function VariantPicker({ variants, currency }: { variants: Variant[]; currency: string }) {
@@ -9,6 +11,7 @@ export default function VariantPicker({ variants, currency }: { variants: Varian
   const [sel, setSel] = useState(first.id);
   const [qty, setQty] = useState(1);
   const [err, setErr] = useState("");
+  const [busy, run] = useBusy();
   const v = variants.find((x) => x.id === sel)!;
   const left = v.on_hand - v.reserved;
   const out = v.track_inventory && left <= 0;
@@ -41,9 +44,9 @@ export default function VariantPicker({ variants, currency }: { variants: Varian
           <span className="tnum w-8 text-center" aria-live="polite">{qty}</span>
           <button type="button" className="px-3 py-2 disabled:opacity-30" aria-label="More" disabled={qty >= max || out} onClick={() => setQty(qty + 1)}>+</button>
         </div>
-        <button type="button" disabled={out || max === 0} onClick={async () => { setErr((await add(sel, qty)) ?? ""); setQty(1); }}
-          className="flex-1 py-3.5 font-semibold text-white disabled:opacity-40" style={{ background: "var(--brand)", borderRadius: "var(--r)" }}>
-          {out ? "Sold out" : max === 0 ? "All available units are in your cart" : "Add to cart"}
+        <button type="button" disabled={out || max === 0 || busy} aria-busy={busy} onClick={() => run(async () => { setErr((await add(sel, qty)) ?? ""); setQty(1); })}
+          className="flex flex-1 items-center justify-center gap-2 py-3.5 font-semibold text-white disabled:opacity-60" style={{ background: "var(--brand)", borderRadius: "var(--r)" }}>
+          {busy ? <><Spinner />Adding…</> : out ? "Sold out" : max === 0 ? "All available units are in your cart" : "Add to cart"}
         </button>
       </div>
       {err && <p role="alert" className="mt-2 text-sm text-magenta-600">{err}</p>}

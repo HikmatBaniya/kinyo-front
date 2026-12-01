@@ -1,8 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { formatPrice } from "@/lib/api";
 import { cartKey, detailText, ordersKey, sf, useCart } from "@/components/storefront/CartProvider";
 import { usePrefix } from "@/components/storefront/StorePrefix";
+import { PageLoading, Spinner } from "@/components/ui";
 
 const field = "w-full border border-ink-200 bg-white px-3 py-2.5 focus:border-ink-700 focus:outline-none focus:ring-2 focus:ring-marigold-500/40";
 
@@ -12,13 +13,14 @@ export default function Checkout() {
   const [f, setF] = useState({ name: "", phone: "", email: "", address: "", city: "", notes: "" });
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const lock = useRef(false); // blocks a second submit before the first request settles
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
 
-  if (!cart) return <p className="py-24 text-center text-ink-500">Loading…</p>;
+  if (!cart) return <PageLoading />;
   if (!cart.lines.length) return <div className="py-24 text-center"><p className="text-xl font-semibold">Your cart is empty</p><a href={`${prefix}/`} className="mt-3 inline-block underline">Back to the store</a></div>;
 
   async function submit(e: React.FormEvent) {
-    e.preventDefault(); setBusy(true); setErr("");
+    e.preventDefault(); if (lock.current) return; lock.current = true; setBusy(true); setErr("");
     const token = localStorage.getItem(cartKey());
     const r = await sf<{ number: number }>("/checkout", { method: "POST", token, json: { ...f, email: f.email || null } });
     if (r.ok) {
@@ -30,7 +32,7 @@ export default function Checkout() {
     }
     setErr(detailText(r.data.detail));
     if (r.status === 409) { await refresh(); }
-    setBusy(false);
+    setBusy(false); lock.current = false;
   }
 
   return (
@@ -49,7 +51,7 @@ export default function Checkout() {
         </div>
         <label className="block text-sm"><span className="mb-1.5 block font-medium">Note for the seller <span className="font-normal text-ink-500">(optional)</span></span><textarea rows={3} maxLength={500} className={field} style={{ borderRadius: "var(--r)" }} value={f.notes} onChange={set("notes")} /></label>
         <div className="bg-ink-50 p-4 text-sm" style={{ borderRadius: "var(--r)" }}><p className="font-semibold">Payment: cash on delivery</p><p className="text-ink-600">Nothing is charged now. Pay the delivery person when your order arrives.</p></div>
-        <button disabled={busy} className="w-full py-3.5 font-semibold text-white disabled:opacity-50" style={{ background: "var(--brand)", borderRadius: "var(--r)" }}>{busy ? "Placing your order…" : `Place order · ${formatPrice(cart.total)}`}</button>
+        <button disabled={busy} aria-busy={busy} className="flex w-full items-center justify-center gap-2 py-3.5 font-semibold text-white disabled:opacity-70" style={{ background: "var(--brand)", borderRadius: "var(--r)" }}>{busy ? <><Spinner />Placing your order…</> : `Place order · ${formatPrice(cart.total)}`}</button>
       </form>
       <aside className="h-fit border border-ink-200 bg-white p-6" style={{ borderRadius: "var(--r)" }}>
         <h2 className="text-lg font-semibold">Your order</h2>

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useStoreId } from "@/components/StoreShell";
 import { Button, Card, ErrorText, Input, PageHeader, Panel } from "@/components/ui";
 import { Member } from "@/lib/api";
-import { call, useLoad } from "@/lib/client";
+import { call, useBusy, useLoad } from "@/lib/client";
 
 const roleNote: Record<string, string> = { owner: "Full access", manager: "Products, stock and orders", staff: "View catalogue, update stock" };
 
@@ -13,10 +13,13 @@ export default function Team() {
   const [f, setF] = useState({ email: "", role: "staff" });
   const [err, setErr] = useState("");
 
+  const [busy, run] = useBusy();
   async function invite(e: React.FormEvent) {
     e.preventDefault(); setErr("");
-    try { await call("/store/members", { storeId: id, body: f }); setF({ email: "", role: "staff" }); reload(); }
-    catch (e) { setErr((e as Error).message); }
+    await run(async () => {
+      try { await call("/store/members", { storeId: id, body: f }); setF({ email: "", role: "staff" }); reload(); }
+      catch (e) { setErr((e as Error).message); }
+    });
   }
   return (
     <>
@@ -40,7 +43,7 @@ export default function Team() {
             <div className="min-w-56 flex-1"><Input label="Email" type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} hint="They need a Kinyo account first." /></div>
             <label className="text-sm"><span className="mb-1.5 block font-medium text-ink-800">Role</span>
               <select className="rounded-lg border border-ink-200 bg-white px-3 py-2.5" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="staff">Staff</option><option value="manager">Manager</option></select></label>
-            <Button className="mb-5">Add member</Button>
+            <Button busy={busy} className="mb-5">{busy ? "Adding…" : "Add member"}</Button>
           </form>
           <ErrorText>{err}</ErrorText>
         </Card>

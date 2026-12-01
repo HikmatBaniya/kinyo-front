@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import Logo from "./Logo";
-import { dash, marketingUrl, storefrontUrl } from "@/lib/routes";
+import { PageLoading } from "./ui";
+import { dash, storefrontUrl } from "@/lib/routes";
 import { MyStore, Overview, mediaUrl } from "@/lib/api";
 import { call, setToken, useLoad, useUser } from "@/lib/client";
 
@@ -27,7 +28,7 @@ export default function Shell({ children, storeId, path, title }: { children: Re
   const { data: stores } = useLoad(() => call<MyStore[]>("/stores/mine"));
   const { data: ov } = useLoad(() => (storeId ? call<Overview>("/store/overview", { storeId }) : Promise.resolve(null)), [storeId]);
   const [open, setOpen] = useState(false);
-  if (!user) return <div className="grid min-h-screen place-items-center text-ink-500">Loading…</div>;
+  if (!user) return <div className="grid min-h-screen place-items-center"><PageLoading /></div>;
 
   const store = stores?.find((s) => s.id === storeId);
   const base = dash(`/store/${storeId}`);
@@ -47,9 +48,10 @@ export default function Shell({ children, storeId, path, title }: { children: Re
 
   return (
     <div className="min-h-screen lg:flex lg:h-screen lg:overflow-hidden">
-      <aside className={`${open ? "block" : "hidden"} border-r border-ink-200 bg-white lg:flex lg:h-full lg:w-[236px] lg:shrink-0 lg:flex-col`}>
-        <div className="hidden h-14 items-center px-5 lg:flex"><a href={dash("/")}><Logo /></a></div>
-        <nav className="flex-1 overflow-y-auto px-3 pb-4">
+      {open && <button aria-label="Close menu" onClick={() => setOpen(false)} className="fixed inset-0 z-30 bg-ink-950/40 lg:hidden" />}
+      <aside className={`fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col border-r border-ink-200 bg-white shadow-xl transition-transform duration-200 motion-reduce:transition-none lg:static lg:z-auto lg:h-full lg:w-[236px] lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? "translate-x-0" : "invisible -translate-x-full lg:visible"}`}>
+        <div className="flex h-14 items-center px-5"><a href={dash("/")}><Logo /></a></div>
+        <nav onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }} className="flex-1 overflow-y-auto px-3 pb-4">
           <Item href={dash("/")} label="All stores" icon="stores" active={here === "/"} />
           {storeId && stores && (
             <>
@@ -95,7 +97,7 @@ export default function Shell({ children, storeId, path, title }: { children: Re
             <a href={storefrontUrl(store.slug)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-sm font-semibold hover:bg-ink-50"><Icon d={I.ext} s={15} />View storefront</a>
           )}
         </header>
-        <main className="px-5 py-8 lg:px-8"><div className="mx-auto max-w-6xl">{children}</div></main>
+        <main className="px-4 py-6 sm:px-5 sm:py-8 lg:px-8"><div className="mx-auto max-w-6xl">{children}</div></main>
       </div>
     </div>
   );
