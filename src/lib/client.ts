@@ -69,3 +69,26 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   }, [...deps, tick]);
   return { data, error, reload: () => setTick((t) => t + 1) };
 }
+
+/** Same as uploadImage, but reports progress (0–1). Uses XHR because fetch has no upload progress. */
+export function uploadImageWithProgress(file: File, storeId: string, onProgress: (p: number) => void, signal?: AbortSignal): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${BROWSER_API}/v1/store/uploads`);
+    xhr.setRequestHeader("Authorization", `Bearer ${getToken()}`);
+    xhr.setRequestHeader("X-Store-Id", storeId);
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    xhr.onload = () => {
+      let data: { url?: string; detail?: unknown } = {};
+      try { data = JSON.parse(xhr.responseText); } catch {}
+      if (xhr.status >= 200 && xhr.status < 300 && data.url) resolve(data.url);
+      else reject(new ApiError(xhr.status, typeof data.detail === "string" ? data.detail : "Upload failed"));
+    };
+    xhr.onerror = () => reject(new ApiError(0, "Network error. Check your connection and try again."));
+    xhr.onabort = () => reject(new ApiError(0, "Upload cancelled"));
+    signal?.addEventListener("abort", () => xhr.abort());
+    const fd = new FormData();
+    fd.append("file", file);
+    xhr.send(fd);
+  });
+}

@@ -115,7 +115,7 @@ function Search({ storeId }: { storeId: string }) {
     if (!t || !src) return [];
     const out: Hit[] = [];
     src.products.filter((p) => p.status !== "archived" && (p.title.toLowerCase().includes(t) || p.variants.some((v) => v.sku.toLowerCase().includes(t)))).slice(0, 4)
-      .forEach((p) => out.push({ kind: "Product", title: p.title, sub: `${p.variants.reduce((a, v) => a + v.on_hand, 0)} in stock · ${p.status}`, href: `${base}/products?q=${encodeURIComponent(p.title)}` }));
+      .forEach((p) => out.push({ kind: "Product", title: p.title, sub: `${p.variants.reduce((a, v) => a + v.on_hand, 0)} in stock · ${p.status}`, href: `${base}/products?edit=${p.id}` }));
     src.orders.filter((o) => String(o.number).includes(t) || o.customer_name.toLowerCase().includes(t) || o.phone.includes(t)).slice(0, 4)
       .forEach((o) => out.push({ kind: "Order", title: `#${o.number} · ${o.customer_name}`, sub: `${formatPrice(o.total)} · ${o.status.replace(/_/g, " ")}`, href: `${base}/orders?open=${o.id}` }));
     const seen = new Set<string>();

@@ -1,8 +1,20 @@
 export const SERVER_API = process.env.API_URL ?? "http://localhost:8000";
 export const BROWSER_API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-export type Variant = { id: string; sku: string; title: string; price: string; options: Record<string, string>; on_hand: number; reserved: number; track_inventory: boolean };
-export type Product = { id: string; title: string; slug: string; description: string; status: "draft" | "published" | "archived"; images: string[]; variants: Variant[]; collection_ids: string[] };
+export type Variant = {
+  id: string; sku: string; title: string; price: string;
+  /** Regular price while on sale (`price` is then the sale price). */
+  compare_at_price: string | null; cost_price: string | null;
+  options: Record<string, string>; on_hand: number; reserved: number; track_inventory: boolean;
+};
+export type ProductStatus = "draft" | "published" | "archived";
+export type Product = {
+  id: string; title: string; slug: string; short_description: string; description: string; brand: string; tags: string[];
+  featured: boolean; status: ProductStatus; images: string[]; variants: Variant[]; collection_ids: string[];
+  created_at: string; updated_at: string | null;
+};
+export type ProductPage = { items: Product[]; total: number; counts: Record<ProductStatus | "all", number>; brands: string[]; tags: string[] };
+export type Collection = { id: string; title: string; slug: string };
 export type Template = "market" | "boutique" | "bazaar";
 export type Theme = { template?: Template; primary?: string; tagline?: string };
 export type Store = { id: string; name: string; slug: string; status: "pending" | "active" | "suspended"; currency: string; theme: Theme; logo_url: string | null; shipping_fee: string; free_shipping_over: string | null };

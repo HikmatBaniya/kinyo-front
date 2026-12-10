@@ -1,4 +1,5 @@
 "use client";
+import Dropdown from "@/components/Select";
 import { useState } from "react";
 import { useStoreId } from "@/components/StoreShell";
 import { Avatar, Button, Card, ErrorText, Ico, Input, PageHeader, Panel, Skel, SkelRows, icons } from "@/components/ui";
@@ -54,8 +55,11 @@ export default function Team() {
           <p className="mb-4 text-sm text-ink-500">A helper for packing, a partner for orders.</p>
           <form onSubmit={invite} className="space-y-3">
             <div><Input label="Email" type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} hint="They need a Kinyo account first." /></div>
-            <label className="block text-sm"><span className="mb-1.5 block font-medium text-ink-800">Role</span>
-              <select className="w-full rounded-xl border border-ink-200 bg-white px-3 py-2.5" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="staff">Staff</option><option value="manager">Manager</option></select></label>
+            <div className="text-sm"><span className="mb-1.5 block font-medium text-ink-800">Role</span>
+              <Dropdown label="Role" hideLabel highlight={false} value={f.role} onChange={(role) => setF({ ...f, role })} options={[
+                { value: "staff", label: "Staff", hint: "Handles orders and stock" },
+                { value: "manager", label: "Manager", hint: "Also edits products and sees analytics" },
+              ]} /></div>
             <Button busy={busy} className="w-full">{busy ? "Adding…" : "Add member"}</Button>
           </form>
           <ErrorText>{err}</ErrorText>
