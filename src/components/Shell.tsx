@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Logo from "./Logo";
+import CreateStoreDialog, { openCreateStore } from "./CreateStoreDialog";
 import { Skel, SkelTiles } from "./ui";
 import { dash, storefrontUrl } from "@/lib/routes";
 import { MyStore, Order, Overview, Product, formatPrice, mediaUrl } from "@/lib/api";
@@ -76,7 +77,7 @@ function Switcher({ stores, current }: { stores: MyStore[]; current?: MyStore })
           ))}
           <div className="my-1.5 border-t border-ink-100" />
           <a role="menuitem" href={dash("/?all")} className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm text-ink-700 hover:bg-ink-50"><Icon d={I.grid} s={16} />All stores</a>
-          <a role="menuitem" href={dash("/?all&new")} className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-semibold text-ink-900 hover:bg-marigold-100"><Icon d={I.plus} s={16} />Create new store</a>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); openCreateStore(); }} className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-semibold text-ink-900 hover:bg-marigold-100"><Icon d={I.plus} s={16} />Create new store</button>
         </div>
       )}
     </div>
@@ -307,6 +308,7 @@ export default function Shell({ children, storeId, path, title }: { children: Re
           </div>
         </header>
         <main className="relative px-4 py-6 sm:px-5 sm:py-8 lg:px-8"><div className="mx-auto max-w-6xl">{children}</div></main>
+        <CreateStoreDialog />
       </div>
     </div>
   );

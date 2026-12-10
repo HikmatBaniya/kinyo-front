@@ -106,3 +106,10 @@ details[open] .faq-plus { transform: rotate(45deg); }
 .skel { display: block; border-radius: .6rem; background: linear-gradient(90deg, #ecedf4 0%, #ecedf4 35%, #f8f9fc 50%, #ecedf4 65%, #ecedf4 100%); background-size: 200% 100%; animation: shimmer 1.5s ease-in-out infinite; }
 .skel-dark { display: block; border-radius: .6rem; background: linear-gradient(90deg, rgba(255,255,255,.06) 0%, rgba(255,255,255,.06) 35%, rgba(255,255,255,.14) 50%, rgba(255,255,255,.06) 65%, rgba(255,255,255,.06) 100%); background-size: 200% 100%; animation: shimmer 1.5s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .skel, .skel-dark { animation: none; } }
+
+/* ---------- dialog ---------- */
+@keyframes dialog-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dialog-pop { from { opacity: 0; transform: translateY(24px) scale(.98); } to { opacity: 1; transform: none; } }
+.dialog-fade { animation: dialog-fade .2s ease both; }
+.dialog-pop { animation: dialog-pop .32s cubic-bezier(.2,.8,.2,1) both; }
+@media (prefers-reduced-motion: reduce) { .dialog-fade, .dialog-pop { animation: none; } }

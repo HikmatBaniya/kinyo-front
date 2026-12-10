@@ -5,6 +5,7 @@ import { Badge, Button, Empty, ErrorText, Ico, Input, PageLoading, Panel, Skel, 
 import { MyStore, mediaUrl } from "@/lib/api";
 import { dash, storefrontLabel, storefrontUrl } from "@/lib/routes";
 import { LAST_STORE, call, useBusy, useLoad, useUser } from "@/lib/client";
+import { openCreateStore, slugify } from "@/components/CreateStoreDialog";
 
 function StoreCard({ s }: { s: MyStore }) {
   const brand = s.theme.primary ?? "#14183a";
@@ -43,11 +44,10 @@ export default function Stores() {
   const first = user?.full_name.trim().split(/\s+/)[0] ?? "";
   const hour = new Date().getHours();
   const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const { data, reload } = useLoad(() => call<MyStore[]>("/stores/mine"));
+  const { data } = useLoad(() => call<MyStore[]>("/stores/mine"));
   const [f, setF] = useState({ name: "", slug: "" });
   const [err, setErr] = useState("");
-  const [adding, setAdding] = useState(false);
-  useEffect(() => { if (new URLSearchParams(window.location.search).has("new")) setAdding(true); }, []);
+  useEffect(() => { if (new URLSearchParams(window.location.search).has("new")) openCreateStore(); }, []);
   // Sellers land in their store, not on a picker: last-used store, else the first one.
   // "?all" keeps this page reachable from the store switcher.
   const [stay, setStay] = useState(true);
@@ -64,7 +64,11 @@ export default function Stores() {
   async function create(e: React.FormEvent) {
     e.preventDefault(); setErr("");
     await run(async () => {
-      try { await call("/stores", { body: f }); setF({ name: "", slug: "" }); setAdding(false); reload(); }
+      try {
+        const s = await call<MyStore>("/stores", { body: f });
+        localStorage.setItem(LAST_STORE, s.id);
+        window.location.href = dash(`/store/${s.id}?welcome=1`);
+      }
       catch (e) { setErr((e as Error).message); }
     });
   }
@@ -72,7 +76,7 @@ export default function Stores() {
     <Panel className="dash-in mb-6 p-6">
       <div className="mb-5 flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-marigold-100 text-marigold-600"><Ico d={icons.store} /></span><div><h2 className="font-display text-lg font-bold">Open a new store</h2><p className="text-sm text-ink-500">A name and an address is all it takes.</p></div></div>
       <form onSubmit={create} className="grid items-start gap-4 md:grid-cols-[1fr_1fr_auto]">
-        <Input label="Store name" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Himal Handicrafts" autoFocus />
+        <Input label="Store name" required value={f.name} onChange={(e) => setF({ name: e.target.value, slug: f.slug && f.slug !== slugify(f.name) ? f.slug : slugify(e.target.value) })} placeholder="Himal Handicrafts" autoFocus />
         <Input label="Store address" required pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]" title="3 to 40 characters: a-z, 0-9 and hyphens"
           value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value.toLowerCase() })} placeholder="himal-handicrafts" hint={`Customers will visit ${storefrontLabel(f.slug || "your-address")}`} />
         <div className="md:pt-[26px]"><Button busy={busy} className="w-full">{busy ? "Creating…" : "Create store"}</Button></div>
@@ -100,12 +104,12 @@ export default function Stores() {
             <div className="flex items-center gap-3">
               <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 text-center"><p className="tnum font-display text-2xl font-extrabold">{data.length}</p><p className="text-xs text-ink-400">store{data.length > 1 ? "s" : ""}</p></div>
               <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 text-center"><p className="tnum font-display text-2xl font-extrabold">{data.filter((s) => s.status === "active").length}</p><p className="text-xs text-ink-400">live</p></div>
-              <Button variant={adding ? "ghost" : "accent"} onClick={() => setAdding(!adding)}><Ico d={icons.plus} s={16} />{adding ? "Cancel" : "New store"}</Button>
+              <Button variant="accent" onClick={() => { openCreateStore(); }}><Ico d={icons.plus} s={16} />New store</Button>
             </div>
           )}
         </div>
       </section>
-      {(adding || data?.length === 0) && form}
+      {data?.length === 0 && form}
       {data?.length === 0 && (
         <Panel><Empty icon="store" title="No stores yet" text="Fill in the form above. Your store gets its own address the moment you create it." /></Panel>
       )}

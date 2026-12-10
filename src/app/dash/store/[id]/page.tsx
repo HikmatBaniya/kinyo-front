@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useStoreId } from "@/components/StoreShell";
 import { Avatar, Badge, Empty, Ico, Panel, Pills, Placeholder, Skel, SkelChart, SkelRows, StatTiles, icons } from "@/components/ui";
 import { Analytics, MyStore, Order, Overview, Product, formatPrice, mediaUrl } from "@/lib/api";
@@ -66,6 +66,15 @@ export default function Home() {
   const { data: orders } = useLoad(() => call<Order[]>("/store/orders?limit=5", { storeId: id }), [id]);
   const [copied, setCopied] = useState(false);
   const [days, setDays] = useState(7);
+  // ?welcome=1 is set right after a store is created; drop it from the URL so a refresh doesn't repeat it.
+  const [welcome, setWelcome] = useState(false);
+  useEffect(() => {
+    const u = new URL(window.location.href);
+    if (!u.searchParams.has("welcome")) return;
+    setWelcome(true);
+    u.searchParams.delete("welcome");
+    window.history.replaceState(null, "", u.pathname + u.search);
+  }, []);
   const { data: an, error: anErr } = useLoad(() => call<Analytics>(`/store/analytics?days=${days}`, { storeId: id }), [id, days]);
   const { data: products } = useLoad(() => call<Product[]>("/store/products", { storeId: id }), [id]);
   const lowStock = (products ?? []).filter((p) => p.status !== "archived")
@@ -94,6 +103,39 @@ export default function Home() {
 
   return (
     <>
+      {/* ---------- first-run + approval ---------- */}
+      {welcome && store && (
+        <section className="dash-in relative mb-4 overflow-hidden rounded-2xl border border-marigold-400/60 bg-gradient-to-r from-marigold-100 via-white to-white p-5">
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-marigold-500 text-xl" aria-hidden>🎉</span>
+            <div className="min-w-0 flex-1">
+              <p className="font-display text-lg font-bold">{store.name} is ready.</p>
+              <p className="text-sm text-ink-600">Three quick steps and customers can start ordering: add your logo, publish a product, set your delivery charge.</p>
+            </div>
+            <a href={`${base}/products`} className="rounded-xl bg-ink-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-ink-700">Add first product →</a>
+            <button onClick={() => setWelcome(false)} aria-label="Dismiss" className="rounded-lg p-1.5 text-ink-400 hover:bg-ink-100 hover:text-ink-900">✕</button>
+          </div>
+        </section>
+      )}
+      {store?.status === "pending" && (
+        <section className="dash-in mb-4 flex flex-wrap items-center gap-4 rounded-2xl border border-ink-200 bg-white p-5">
+          <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-ink-100 text-ink-700">
+            <Ico d="M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18z" s={22} />
+            <span className="pulse-dot absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-marigold-500 ring-2 ring-white" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-lg font-bold">Waiting for approval</p>
+            <p className="text-sm text-ink-600">Kinyo reviews new stores before customers can see them. Add products and set up your look in the meantime; everything goes live the moment you&apos;re approved.</p>
+          </div>
+        </section>
+      )}
+      {store?.status === "suspended" && (
+        <section className="dash-in mb-4 rounded-2xl border border-magenta-600/30 bg-magenta-100 p-5">
+          <p className="font-display text-lg font-bold text-magenta-600">This store is suspended</p>
+          <p className="text-sm text-ink-700">Customers can&apos;t see it right now. Contact Kinyo support to find out why and get it back online.</p>
+        </section>
+      )}
+
       {/* ---------- hero ---------- */}
       <section className="dash-in relative mb-6 overflow-hidden rounded-3xl bg-ink-900 p-6 text-white sm:p-8">
         <div className="bg-grid-dark absolute inset-0" aria-hidden />
