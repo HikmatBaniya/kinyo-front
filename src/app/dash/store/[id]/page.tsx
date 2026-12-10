@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useStoreId } from "@/components/StoreShell";
-import { Avatar, Badge, Empty, Ico, Panel, Pills, Placeholder, StatTiles, icons } from "@/components/ui";
+import { Avatar, Badge, Empty, Ico, Panel, Pills, Placeholder, Skel, SkelChart, SkelRows, StatTiles, icons } from "@/components/ui";
 import { Analytics, MyStore, Order, Overview, Product, formatPrice, mediaUrl } from "@/lib/api";
 import { dash, storefrontLabel, storefrontUrl } from "@/lib/routes";
 import { call, useLoad } from "@/lib/client";
@@ -103,7 +103,7 @@ export default function Home() {
             <p className="flex items-center gap-2 text-sm font-semibold text-marigold-400">
               {store && <Badge v={store.status} />} {store?.name}
             </p>
-            <h1 className="mt-3 max-w-xl text-3xl font-extrabold leading-tight sm:text-4xl">{headline}</h1>
+            {ov ? <h1 className="mt-3 max-w-xl text-3xl font-extrabold leading-tight sm:text-4xl">{headline}</h1> : <div className="mt-4 max-w-xl"><Skel dark className="h-8 w-full" /><Skel dark className="mt-3 h-8 w-2/3" /></div>}
             <div className="mt-5 flex flex-wrap gap-2">
               {pending > 0
                 ? <a href={`${base}/orders`} className="inline-flex items-center gap-2 rounded-xl bg-marigold-500 px-4 py-2.5 text-sm font-bold text-ink-950 transition hover:bg-marigold-400"><Ico d={icons.receipt} s={16} />Review orders</a>
@@ -112,6 +112,7 @@ export default function Home() {
             </div>
           </div>
 
+          {!store && <div className="w-full rounded-2xl border border-white/10 bg-white/5 p-4 lg:w-80" aria-hidden><Skel dark className="h-2.5 w-24" /><Skel dark className="mt-2.5 h-5 w-48" /><div className="mt-4 grid grid-cols-2 gap-2"><Skel dark className="h-9 !rounded-xl" /><Skel dark className="h-9 !rounded-xl" /></div></div>}
           {store && (
             <div className="w-full rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur lg:w-80">
               <p className="text-xs font-semibold uppercase tracking-wider text-ink-400">Your storefront</p>
@@ -130,10 +131,10 @@ export default function Home() {
       {/* ---------- stats ---------- */}
       <div className="mb-6">
         <StatTiles stats={[
-          { label: "New orders", value: ov?.pending_orders ?? "–", icon: "bag", tone: "marigold", alert: !!ov?.pending_orders, note: pending ? "Waiting for you to confirm" : "Nothing waiting", href: `${base}/orders` },
-          { label: "Being delivered", value: ov?.open_orders ?? "–", icon: "truck", tone: "ink", note: "Confirmed or on the way", href: `${base}/orders` },
-          { label: "Cash collected", value: ov ? formatPrice(ov.revenue) : "–", icon: "cash", tone: "leaf", note: "From delivered orders" },
-          { label: "Running low", value: ov?.low_stock ?? "–", icon: "alert", tone: "magenta", alert: !!ov?.low_stock, note: ov?.low_stock ? "Restock before they sell out" : "Stock looks healthy", href: `${base}/products` },
+          { label: "New orders", value: ov?.pending_orders, icon: "bag", tone: "marigold", alert: !!ov?.pending_orders, note: pending ? "Waiting for you to confirm" : "Nothing waiting", href: `${base}/orders` },
+          { label: "Being delivered", value: ov?.open_orders, icon: "truck", tone: "ink", note: "Confirmed or on the way", href: `${base}/orders` },
+          { label: "Cash collected", value: ov ? formatPrice(ov.revenue) : undefined, icon: "cash", tone: "leaf", note: "From delivered orders" },
+          { label: "Running low", value: ov?.low_stock, icon: "alert", tone: "magenta", alert: !!ov?.low_stock, note: ov?.low_stock ? "Restock before they sell out" : "Stock looks healthy", href: `${base}/products` },
         ]} />
       </div>
 
@@ -144,7 +145,7 @@ export default function Home() {
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <p className="text-sm font-medium text-ink-500">Sales, last {days} days</p>
-                <p className="tnum mt-1 font-display text-3xl font-extrabold">{an ? formatPrice(an.sales) : "–"}</p>
+                {an ? <p className="tnum mt-1 font-display text-3xl font-extrabold">{formatPrice(an.sales)}</p> : <><Skel className="mt-2 h-8 w-40" /><Skel className="mt-2 h-2.5 w-32" /></>}
                 {an && (an.delta.sales === null
                   ? <p className="mt-1 text-xs text-ink-400">First period with data</p>
                   : <p className={`mt-1 text-xs font-semibold ${an.delta.sales >= 0 ? "text-leaf-600" : "text-magenta-600"}`}>{an.delta.sales >= 0 ? "▲" : "▼"} {Math.abs(an.delta.sales)}% <span className="font-normal text-ink-400">vs the {days} days before</span></p>)}
@@ -152,12 +153,12 @@ export default function Home() {
               <Pills label="Range" value={days} onChange={setDays} options={[{ v: 7, label: "7 days" }, { v: 30, label: "30 days" }]} />
             </div>
             <div className="mt-4 grid grid-cols-3 gap-3 border-y border-ink-100 py-3 text-center">
-              {[["Orders", an?.orders ?? "–"], ["Visitors", an?.visitors ?? "–"], ["Avg. order", an ? `Rs. ${compact(an.avg_order)}` : "–"]].map(([k, v]) => (
-                <div key={k as string}><p className="tnum font-display text-lg font-bold">{v}</p><p className="text-xs text-ink-500">{k}</p></div>
+              {[["Orders", an?.orders], ["Visitors", an?.visitors], ["Avg. order", an ? `Rs. ${compact(an.avg_order)}` : undefined]].map(([k, v]) => (
+                <div key={k as string}>{v == null ? <Skel className="mx-auto mb-1.5 mt-1 h-5 w-12" /> : <p className="tnum font-display text-lg font-bold">{v}</p>}<p className="text-xs text-ink-500">{k}</p></div>
               ))}
             </div>
             <div className="mt-4">
-              {!an ? <div className="h-52 animate-pulse rounded-xl bg-ink-50" />
+              {!an ? <SkelChart />
                 : an.orders + an.visitors === 0 ? <div className="grid h-52 place-items-center rounded-xl bg-ink-50/70 text-center text-sm text-ink-500"><p>No visits or orders yet in this period.<br />Share your store link to get things moving.</p></div>
                 : <SalesChart data={an.series} />}
             </div>
@@ -166,10 +167,10 @@ export default function Home() {
           <Panel className="dash-in p-5 sm:p-6">
             <div className="flex items-center justify-between"><h2 className="font-display text-lg font-bold">Best sellers</h2><a href={`${base}/analytics`} className="text-xs font-semibold text-ink-500 hover:text-ink-900">Details →</a></div>
             <p className="text-xs text-ink-500">By revenue, last {days} days</p>
-            {!an?.top_products.length ? <p className="py-10 text-center text-sm text-ink-500">Your best sellers appear here after the first orders.</p> : (
+            {!an ? <div className="mt-4 space-y-4">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="flex items-center gap-3"><Skel className="h-7 w-7 shrink-0" /><div className="flex-1"><Skel className="h-3" /><Skel className="mt-2 h-1.5" /></div><Skel className="h-4 w-12" /></div>)}</div> : !an.top_products.length ? <p className="py-10 text-center text-sm text-ink-500">Your best sellers appear here after the first orders.</p> : (
               <ol className="mt-4 space-y-3">
                 {an.top_products.slice(0, 5).map((t, i) => (
-                  <li key={t.title} className="flex items-center gap-3">
+                  <li key={`${i}-${t.title}`} className="flex items-center gap-3">
                     <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-extrabold ${i === 0 ? "bg-marigold-500 text-ink-950" : "bg-ink-100 text-ink-600"}`}>{i + 1}</span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">{t.title}</p>
@@ -191,7 +192,7 @@ export default function Home() {
             <div><h2 className="font-display text-lg font-bold">Latest orders</h2><p className="text-xs text-ink-500">The five most recent, newest first</p></div>
             <a href={`${base}/orders`} className="rounded-lg px-3 py-1.5 text-sm font-semibold text-ink-700 transition hover:bg-ink-100">See all →</a>
           </div>
-          {!orders?.length ? (
+          {!orders ? <SkelRows label="Loading orders" /> : !orders.length ? (
             <Empty icon="bag" title="No orders yet" text="Share your storefront link in your bio and messages. Your first order lands right here.">
               {store && <button onClick={copy} className="rounded-xl bg-ink-900 px-4 py-2 text-sm font-semibold text-white hover:bg-ink-700">{copied ? "Copied!" : "Copy store link"}</button>}
             </Empty>

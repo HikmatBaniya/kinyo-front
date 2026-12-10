@@ -100,3 +100,9 @@ details[open] .faq-plus { transform: rotate(45deg); }
 .dash-in { animation: dash-in .5s cubic-bezier(.2,.7,.2,1) both; }
 .dash-in:nth-child(2) { animation-delay: .05s; } .dash-in:nth-child(3) { animation-delay: .1s; } .dash-in:nth-child(4) { animation-delay: .15s; } .dash-in:nth-child(5) { animation-delay: .2s; }
 @media (prefers-reduced-motion: reduce) { .dash-in { animation: none; } }
+
+/* ---------- skeletons ---------- */
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.skel { display: block; border-radius: .6rem; background: linear-gradient(90deg, #ecedf4 0%, #ecedf4 35%, #f8f9fc 50%, #ecedf4 65%, #ecedf4 100%); background-size: 200% 100%; animation: shimmer 1.5s ease-in-out infinite; }
+.skel-dark { display: block; border-radius: .6rem; background: linear-gradient(90deg, rgba(255,255,255,.06) 0%, rgba(255,255,255,.06) 35%, rgba(255,255,255,.14) 50%, rgba(255,255,255,.06) 65%, rgba(255,255,255,.06) 100%); background-size: 200% 100%; animation: shimmer 1.5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .skel, .skel-dark { animation: none; } }

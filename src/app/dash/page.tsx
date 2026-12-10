@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Shell from "@/components/Shell";
-import { Badge, Button, Empty, ErrorText, Ico, Input, PageLoading, Panel, icons } from "@/components/ui";
+import { Badge, Button, Empty, ErrorText, Ico, Input, PageLoading, Panel, Skel, icons } from "@/components/ui";
 import { MyStore, mediaUrl } from "@/lib/api";
 import { dash, storefrontLabel, storefrontUrl } from "@/lib/routes";
 import { LAST_STORE, call, useBusy, useLoad, useUser } from "@/lib/client";
@@ -82,6 +82,7 @@ export default function Stores() {
   );
 
   if (!stay) return <Shell path="/"><PageLoading label="Opening your store…" /></Shell>;
+  const loading = !data;
 
   return (
     <Shell path="/">
@@ -92,8 +93,8 @@ export default function Stores() {
         <div className="relative flex flex-wrap items-end justify-between gap-6">
           <div>
             <p className="text-sm font-semibold text-marigold-400">{greet}{first && `, ${first}`}</p>
-            <h1 className="mt-2 text-3xl font-extrabold leading-tight sm:text-4xl">{data?.length ? <>Your stores are <span className="text-marigold-400">open for business.</span></> : <>Let&apos;s open your <span className="text-marigold-400">first store.</span></>}</h1>
-            <p className="mt-2 max-w-lg text-ink-300">{data?.length ? "Pick a store to handle today's orders, restock and tweak its look." : "Pick a name and an address. Products and a logo come right after."}</p>
+            {loading ? <div className="mt-3 max-w-lg"><Skel dark className="h-8" /><Skel dark className="mt-3 h-4 w-3/4" /></div> : <><h1 className="mt-2 text-3xl font-extrabold leading-tight sm:text-4xl">{data?.length ? <>Your stores are <span className="text-marigold-400">open for business.</span></> : <>Let&apos;s open your <span className="text-marigold-400">first store.</span></>}</h1>
+            <p className="mt-2 max-w-lg text-ink-300">{data?.length ? "Pick a store to handle today's orders, restock and tweak its look." : "Pick a name and an address. Products and a logo come right after."}</p></>}
           </div>
           {!!data?.length && (
             <div className="flex items-center gap-3">
@@ -108,7 +109,16 @@ export default function Stores() {
       {data?.length === 0 && (
         <Panel><Empty icon="store" title="No stores yet" text="Fill in the form above. Your store gets its own address the moment you create it." /></Panel>
       )}
-      <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">{data?.map((s) => <StoreCard key={s.id} s={s} />)}</div>
+      <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+        {loading && [0, 1, 2].map((i) => (
+          <Panel key={i} className="overflow-hidden" aria-hidden>
+            <Skel className="h-32 !rounded-none" />
+            <div className="px-5 pb-5 pt-11"><Skel className="h-5 w-40" /><Skel className="mt-2.5 h-3 w-48" /><Skel className="mt-4 h-5 w-16 !rounded-full" /></div>
+            <div className="flex gap-px border-t border-ink-100"><div className="flex-1 p-3.5"><Skel className="mx-auto h-3.5 w-20" /></div><div className="flex-1 p-3.5"><Skel className="mx-auto h-3.5 w-20" /></div></div>
+          </Panel>
+        ))}
+        {data?.map((s) => <StoreCard key={s.id} s={s} />)}
+      </div>
     </Shell>
   );
 }

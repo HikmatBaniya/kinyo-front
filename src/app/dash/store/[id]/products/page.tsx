@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useStoreId } from "@/components/StoreShell";
-import { Badge, Button, Empty, ErrorText, Ico, Input, PageHeader, Panel, Placeholder, StatTiles, icons } from "@/components/ui";
+import { Badge, Button, Empty, ErrorText, Ico, Input, PageHeader, Panel, Placeholder, SkelTable, StatTiles, icons } from "@/components/ui";
 import PhotoManager from "@/components/PhotoManager";
 import { Product, formatPrice, mediaUrl } from "@/lib/api";
 import { call, useBusy, useLoad } from "@/lib/client";
@@ -65,7 +65,7 @@ export default function Products() {
         <Button variant="accent" onClick={() => setAdding(!adding)}>{!adding && <Ico d={icons.plus} s={16} />}{adding ? "Close" : "Add product"}</Button>
       </PageHeader>
 
-      <div className="mb-6"><StatTiles stats={stats} /></div>
+      <div className="mb-6"><StatTiles stats={data ? stats : stats.map((x) => ({ ...x, value: undefined }))} /></div>
 
       <ErrorText>{err || error}</ErrorText>
 
@@ -92,7 +92,7 @@ export default function Products() {
           className="w-full rounded-xl border border-ink-200 bg-white py-2.5 pl-10 pr-3.5 text-sm shadow-sm placeholder:text-ink-400 focus:border-ink-900 focus:outline-none focus:ring-4 focus:ring-marigold-500/25" />
       </div>
       <Panel className="overflow-hidden">
-        {live.length === 0 ? (
+        {!data ? (error ? null : <SkelTable />) : live.length === 0 ? (
           q ? <Empty icon="search" title={`No products match “${q}”`}><Button variant="ghost" onClick={() => setSearch("")}>Clear search</Button></Empty>
           : <Empty icon="box" title="Your catalogue is empty" text="Add your first product with a photo, price and stock count. It shows on your storefront straight away."><Button variant="accent" onClick={() => setAdding(true)}><Ico d={icons.plus} s={16} />Add product</Button></Empty>
         ) : (

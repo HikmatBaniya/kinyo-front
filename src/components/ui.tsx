@@ -148,21 +148,23 @@ export function StatTiles({ stats, cols = 4 }: { stats: Stat[]; cols?: 3 | 4 | 5
   const grid = { 3: "lg:grid-cols-3", 4: "lg:grid-cols-4", 5: "lg:grid-cols-5" }[cols];
   return (
     <dl className={`grid grid-cols-2 gap-3 sm:gap-4 ${grid}`}>
-      {stats.map((s) => {
+      {stats.map((s, i) => {
         const inner = (
           <>
             <div className="flex items-start justify-between gap-2">
               <dt className="text-[13px] font-medium text-ink-500">{s.label}</dt>
               <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${tones[s.tone ?? "ink"]}`}><Ico d={icons[s.icon]} s={17} /></span>
             </div>
-            <dd className={`tnum mt-2 truncate font-display text-2xl font-extrabold sm:text-[28px] ${s.alert ? "text-magenta-600" : ""}`}>{s.value}</dd>
-            {s.note && <div className="mt-1 text-xs text-ink-400">{s.note}</div>}
+            {s.value == null
+              ? <dd className="mt-3"><Skel className="h-7 w-20" /><Skel className="mt-2.5 h-2.5 w-28" /></dd>
+              : <><dd className={`tnum mt-2 truncate font-display text-2xl font-extrabold sm:text-[28px] ${s.alert ? "text-magenta-600" : ""}`}>{s.value}</dd>
+                {s.note && <div className="mt-1 text-xs text-ink-400">{s.note}</div>}</>}
           </>
         );
         const cls = "dash-in block rounded-2xl border border-ink-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(20,24,58,0.04)] transition-all sm:p-5";
         return s.href
-          ? <a key={s.label} href={s.href} className={`${cls} hover:-translate-y-0.5 hover:border-ink-300 hover:shadow-[0_14px_30px_-18px_rgba(20,24,58,0.35)]`}>{inner}</a>
-          : <div key={s.label} className={cls}>{inner}</div>;
+          ? <a key={`${i}-${s.label}`} href={s.href} className={`${cls} hover:-translate-y-0.5 hover:border-ink-300 hover:shadow-[0_14px_30px_-18px_rgba(20,24,58,0.35)]`}>{inner}</a>
+          : <div key={`${i}-${s.label}`} className={cls}>{inner}</div>;
       })}
     </dl>
   );
@@ -204,5 +206,64 @@ export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
     <span className="grid shrink-0 place-items-center rounded-full font-display font-bold" style={{ width: size, height: size, fontSize: size * 0.38, background: `hsl(${h} 60% 92%)`, color: `hsl(${h} 45% 32%)` }}>
       {name.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
     </span>
+  );
+}
+
+/* ---------- skeletons ---------- */
+/** One shimmering placeholder block. Size it with className. */
+export const Skel = ({ className = "", dark = false, style }: { className?: string; dark?: boolean; style?: React.CSSProperties }) => <span aria-hidden style={style} className={`${dark ? "skel-dark" : "skel"} ${className}`} />;
+
+/** Announces loading to screen readers while skeletons are on screen. */
+const Busy = ({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) => (
+  <div role="status" aria-label={label} aria-busy="true" className={className}>{children}<span className="sr-only">{label}</span></div>
+);
+
+/** List rows: avatar, two lines, trailing value. Matches orders, customers, members. */
+export function SkelRows({ rows = 5, avatar = true, label = "Loading" }: { rows?: number; avatar?: boolean; label?: string }) {
+  return (
+    <Busy label={label} className="divide-y divide-ink-100">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex items-center gap-4 px-5 py-4" style={{ opacity: 1 - i * 0.12 }}>
+          {avatar && <Skel className="h-10 w-10 shrink-0 !rounded-full" />}
+          <div className="min-w-0 flex-1"><Skel className="h-3.5" /><Skel className="mt-2 h-2.5 w-1/2 max-w-48" /></div>
+          <Skel className="hidden h-5 w-16 !rounded-full sm:block" />
+          <Skel className="h-4 w-20" />
+        </div>
+      ))}
+    </Busy>
+  );
+}
+
+/** Product table rows: thumbnail, title, badge, price, stock box. */
+export function SkelTable({ rows = 5 }: { rows?: number }) {
+  return (
+    <Busy label="Loading products">
+      <div className="flex gap-6 border-b border-ink-100 bg-ink-50/80 px-5 py-3.5">{["w-20", "w-12", "w-10", "w-14"].map((w, i) => <Skel key={i} className={`h-2.5 ${w}`} />)}</div>
+      <div className="divide-y divide-ink-100">
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className="flex items-center gap-5 px-5 py-3.5" style={{ opacity: 1 - i * 0.12 }}>
+            <Skel className="h-12 w-12 shrink-0 !rounded-xl" />
+            <div className="min-w-0 flex-1"><Skel className="h-3.5 max-w-56" /><Skel className="mt-2 h-2.5 w-24" /></div>
+            <Skel className="hidden h-5 w-20 !rounded-full sm:block" />
+            <Skel className="hidden h-3.5 w-20 md:block" />
+            <Skel className="h-8 w-20 !rounded-xl" />
+          </div>
+        ))}
+      </div>
+    </Busy>
+  );
+}
+
+/** Tile row placeholder for pages that build their stats only after loading. */
+export function SkelTiles({ n = 4 }: { n?: 3 | 4 | 5 }) {
+  return <StatTiles cols={n} stats={Array.from({ length: n }, (_, i) => ({ label: "\u00a0", value: null, icon: (["bag", "truck", "cash", "alert", "users"] as const)[i] }))} />;
+}
+
+/** A panel with a title line and a chart-shaped body. */
+export function SkelChart({ height = "h-52" }: { height?: string }) {
+  return (
+    <Busy label="Loading chart" className={`flex ${height} items-end gap-2`}>
+      {[40, 62, 48, 75, 58, 88, 66, 95, 72, 84, 60, 92].map((h, i) => <Skel key={i} className="flex-1 !rounded-b-none !rounded-t-md" style={{ height: `${h}%` }} />)}
+    </Busy>
   );
 }

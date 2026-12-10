@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useStoreId } from "@/components/StoreShell";
-import { Avatar, Badge, Button, Empty, ErrorText, Ico, PageHeader, Panel, icons } from "@/components/ui";
+import { Avatar, Badge, Button, Empty, ErrorText, Ico, PageHeader, Panel, Skel, SkelRows, icons } from "@/components/ui";
 import { Order, OrderStatus, formatPrice, mediaUrl } from "@/lib/api";
 import { call, useLoad } from "@/lib/client";
 
@@ -51,14 +51,14 @@ export default function Orders() {
           <button key={label} role="tab" aria-selected={f === i} onClick={() => setF(i)}
             className={`dash-in group relative overflow-hidden rounded-2xl border p-4 text-left transition-all ${f === i ? "border-ink-900 bg-ink-900 text-white shadow-[0_14px_30px_-16px_rgba(20,24,58,0.6)]" : "border-ink-200 bg-white hover:-translate-y-0.5 hover:border-ink-300"}`}>
             <span className={`grid h-8 w-8 place-items-center rounded-lg text-white ${f === i ? "bg-white/15" : tabTone[i]}`}><Ico d={tabIcon[i]} s={15} /></span>
-            <span className="tnum mt-3 block font-display text-2xl font-extrabold">{data ? data.filter(fn).length : "–"}</span>
+            {data ? <span className="tnum mt-3 block font-display text-2xl font-extrabold">{data.filter(fn).length}</span> : <Skel className={`mb-1 mt-4 h-6 w-10 ${f === i ? "!bg-none !bg-white/15" : ""}`} />}
             <span className={`text-sm font-medium ${f === i ? "text-ink-300" : "text-ink-500"}`}>{label}</span>
           </button>
         ))}
       </div>
       <ErrorText>{err || error}</ErrorText>
       <Panel className="mt-2 overflow-hidden">
-        {shown.length === 0 ? (
+        {!data ? (error ? null : <SkelRows label="Loading orders" />) : shown.length === 0 ? (
           data?.length ? <Empty icon="receipt" title="Nothing here right now" text="No orders match this filter. Try another tab above." />
             : <Empty icon="bag" title="No orders yet" text="They appear here the moment a customer checks out on your storefront." />
         ) : (

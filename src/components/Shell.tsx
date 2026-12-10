@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Logo from "./Logo";
-import { PageLoading } from "./ui";
+import { Skel, SkelTiles } from "./ui";
 import { dash, storefrontUrl } from "@/lib/routes";
 import { MyStore, Order, Overview, Product, formatPrice, mediaUrl } from "@/lib/api";
 import { LAST_STORE, call, setToken, useLoad, useUser } from "@/lib/client";
@@ -187,6 +187,43 @@ function Bell({ storeId, count }: { storeId: string; count: number }) {
   );
 }
 
+/* ---------------- loading skeleton ---------------- */
+function NavSkeleton() {
+  return (
+    <div aria-hidden>
+      <div className="mb-2 flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 p-2"><Skel dark className="h-8 w-8" /><div className="flex-1"><Skel dark className="h-3 w-24" /><Skel dark className="mt-1.5 h-2 w-16" /></div></div>
+      {[5, 2].map((n, g) => (
+        <div key={g}><Skel dark className="mx-3 mb-3 mt-7 h-2 w-12" />
+          {Array.from({ length: n }, (_, i) => <div key={i} className="flex items-center gap-3 px-3 py-2.5"><Skel dark className="h-[18px] w-[18px] !rounded-md" /><Skel dark className="h-3" style={{ width: `${55 + ((i * 17) % 35)}%` }} /></div>)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** What the app looks like before the user has loaded: same frame, shimmering. */
+function ShellSkeleton() {
+  return (
+    <div role="status" aria-label="Loading your dashboard" className="min-h-screen lg:flex lg:h-screen lg:overflow-hidden">
+      <aside className="relative hidden w-[256px] shrink-0 flex-col bg-ink-900 lg:flex">
+        <div className="bg-grid-dark pointer-events-none absolute inset-0 opacity-60" aria-hidden />
+        <div className="relative flex h-16 items-center px-5"><Logo light /></div>
+        <div className="relative flex-1 px-3"><NavSkeleton /></div>
+        <div className="relative m-3 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-2.5"><Skel dark className="h-9 w-9 !rounded-full" /><div className="flex-1"><Skel dark className="h-3 w-24" /><Skel dark className="mt-1.5 h-2 w-32" /></div></div>
+      </aside>
+      <div className="relative min-w-0 flex-1">
+        <div className="flex h-16 items-center gap-4 border-b border-ink-200/70 px-5 lg:px-8"><Skel className="h-5 w-24" /><Skel className="mx-auto hidden h-10 w-full max-w-md !rounded-xl md:block" /><Skel className="ml-auto h-10 w-10 !rounded-xl md:ml-0" /></div>
+        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-5 lg:px-8">
+          <Skel className="h-52 !rounded-3xl" />
+          <div className="mt-6"><SkelTiles /></div>
+          <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]"><Skel className="h-72 !rounded-2xl" /><Skel className="h-72 !rounded-2xl" /></div>
+        </div>
+      </div>
+      <span className="sr-only">Loading your dashboard</span>
+    </div>
+  );
+}
+
 /* ---------------- shell ---------------- */
 export default function Shell({ children, storeId, path, title }: { children: React.ReactNode; storeId?: string; path?: string; title?: string }) {
   const user = useUser();
@@ -197,7 +234,7 @@ export default function Shell({ children, storeId, path, title }: { children: Re
   const navId = storeId ?? (stores?.find((s) => s.id === lastId) ?? stores?.[0])?.id;
   const { data: ov } = useLoad(() => (navId ? call<Overview>("/store/overview", { storeId: navId }) : Promise.resolve(null)), [navId]);
   const [open, setOpen] = useState(false);
-  if (!user) return <div className="grid min-h-screen place-items-center"><PageLoading /></div>;
+  if (!user) return <ShellSkeleton />;
 
   const store = stores?.find((s) => s.id === storeId);
   const base = dash(`/store/${navId}`);
@@ -227,8 +264,8 @@ export default function Shell({ children, storeId, path, title }: { children: Re
         </div>
         <div className="relative flex h-16 items-center px-5"><a href={dash("/")}><Logo light /></a></div>
         <nav onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }} className="relative flex-1 overflow-y-auto px-3 pb-4">
-          {stores && stores.length > 0 && <Switcher stores={stores} current={store} />}
-          {navId ? (
+          {!stores ? <NavSkeleton /> : stores.length > 0 && <Switcher stores={stores} current={store} />}
+          {!stores ? null : navId ? (
             <>
               {section("Sell")}
               <div className="space-y-0.5">

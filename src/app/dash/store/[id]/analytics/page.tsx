@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useStoreId } from "@/components/StoreShell";
-import { Empty, ErrorText, PageHeader, PageLoading, Panel, Pills, StatTiles } from "@/components/ui";
+import { Empty, ErrorText, PageHeader, Panel, Pills, Skel, SkelChart, SkelTiles, StatTiles } from "@/components/ui";
 import { Analytics, formatPrice } from "@/lib/api";
 import { call, useLoad } from "@/lib/client";
 
@@ -55,8 +55,8 @@ function HBars({ rows, value, label, format }: { rows: { k: string; v: number; s
   if (!rows.length) return <p className="py-8 text-center text-sm text-ink-500">Nothing yet for this period.</p>;
   return (
     <table className="w-full text-sm"><thead className="sr-only"><tr><th>{label}</th><th>{value}</th></tr></thead>
-      <tbody>{rows.map((r) => (
-        <tr key={r.k}><td className="w-full py-2 pr-3"><div className="flex justify-between gap-3"><span className="truncate font-medium">{r.k}</span><span className="tnum shrink-0 font-semibold">{format(r.v)}</span></div>
+      <tbody>{rows.map((r, i) => (
+        <tr key={`${i}-${r.k}`}><td className="w-full py-2 pr-3"><div className="flex justify-between gap-3"><span className="truncate font-medium">{r.k}</span><span className="tnum shrink-0 font-semibold">{format(r.v)}</span></div>
           <div className="mt-1 h-1.5 rounded-full bg-ink-100"><div className="h-full rounded-full bg-gradient-to-r from-ink-900 to-ink-600" style={{ width: `${(r.v / max) * 100}%` }} /></div>{r.sub && <p className="mt-0.5 text-xs text-ink-500">{r.sub}</p>}</td></tr>
       ))}</tbody></table>
   );
@@ -83,7 +83,15 @@ export default function AnalyticsPage() {
         <Pills label="Time range" value={days} onChange={setDays} options={ranges.map((r) => ({ v: r, label: `${r} days` }))} />
       </PageHeader>
       <ErrorText>{error.includes("Insufficient") ? "Analytics are only visible to owners and managers." : error}</ErrorText>
-      {!a ? !error && <PageLoading /> : (
+      {!a ? !error && (
+        <div className="space-y-6" aria-busy="true">
+          <SkelTiles n={5} />
+          <Panel className="p-5 sm:p-6"><Skel className="h-5 w-24" /><Skel className="mt-2 h-2.5 w-44" /><div className="mt-6"><SkelChart height="h-64" /></div></Panel>
+          <div className="grid gap-6 lg:grid-cols-2">{[0, 1, 2, 3].map((k) => (
+            <Panel key={k} className="p-5 sm:p-6"><Skel className="h-5 w-36" /><div className="mt-5 space-y-4">{[0, 1, 2, 3].map((i) => <div key={i}><div className="flex justify-between"><Skel className="h-3 w-1/2" /><Skel className="h-3 w-14" /></div><Skel className="mt-2 h-1.5" style={{ width: `${90 - i * 18}%` }} /></div>)}</div></Panel>
+          ))}</div>
+        </div>
+      ) : (
         <div className="space-y-6">
           <StatTiles cols={5} stats={kpis!} />
 

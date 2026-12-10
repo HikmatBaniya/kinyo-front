@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useStoreId } from "@/components/StoreShell";
-import { Button, Card, ErrorText, Input, PageHeader } from "@/components/ui";
+import { Button, Card, ErrorText, Input, PageHeader, Skel } from "@/components/ui";
 import { MyStore, Template, mediaUrl } from "@/lib/api";
 import { call, uploadImage, useBusy, useLoad } from "@/lib/client";
 
@@ -65,6 +65,13 @@ export default function Settings() {
       <ErrorText>{err}</ErrorText>
       {msg && <p role="status" className="mb-4 rounded-xl bg-leaf-100 px-3 py-2 text-sm text-leaf-600">{msg}</p>}
 
+      {!store ? (
+        <div className="space-y-6" aria-busy="true">
+          <Card className="sm:p-6"><Skel className="h-5 w-36" /><div className="mt-5 flex flex-wrap items-center gap-6"><Skel className="h-28 w-28 !rounded-2xl" /><div className="space-y-2"><Skel className="h-10 w-32 !rounded-xl" /><Skel className="h-2.5 w-48" /></div><div className="min-w-64 flex-1"><Skel className="h-3 w-24" /><Skel className="mt-2 h-11 !rounded-xl" /></div></div></Card>
+          <Card className="sm:p-6"><Skel className="h-5 w-28" /><Skel className="mt-2 h-3 w-72" /><div className="mt-5 grid gap-4 md:grid-cols-3">{[0, 1, 2].map((i) => <Skel key={i} className="h-44 !rounded-2xl" />)}</div></Card>
+          <Card className="sm:p-6"><Skel className="h-5 w-36" /><div className="mt-5 grid max-w-xl gap-4 sm:grid-cols-2"><Skel className="h-11 !rounded-xl" /><Skel className="h-11 !rounded-xl" /></div></Card>
+        </div>
+      ) : (
       <div className="space-y-6">
         <Card className="dash-in sm:p-6">
           <h2 className="mb-4 font-display text-lg font-bold">Store identity</h2>
@@ -118,6 +125,7 @@ export default function Settings() {
           </div>
         </Card>
       </div>
+      )}
     </form>
   );
 }

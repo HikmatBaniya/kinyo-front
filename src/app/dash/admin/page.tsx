@@ -1,6 +1,6 @@
 "use client";
 import Shell from "@/components/Shell";
-import { Avatar, Badge, Button, Empty, ErrorText, PageHeader, Panel, StatTiles } from "@/components/ui";
+import { Avatar, Badge, Button, Empty, ErrorText, PageHeader, Panel, SkelRows, StatTiles } from "@/components/ui";
 import { Store } from "@/lib/api";
 import { call, useLoad } from "@/lib/client";
 
@@ -12,10 +12,10 @@ export default function Admin() {
     <Shell path="/admin">
       <PageHeader eyebrow="Platform admin" title="Platform stores" sub="Approve new stores and keep the platform healthy." />
       <div className="mb-6"><StatTiles cols={4} stats={[
-        { label: "All stores", value: data?.length ?? "–", icon: "store", tone: "ink" },
-        { label: "Waiting for approval", value: pending, icon: "alert", tone: "marigold", alert: pending > 0, note: pending ? "Review below" : "Queue is clear" },
-        { label: "Live", value: data?.filter((s) => s.status === "active").length ?? "–", icon: "check", tone: "leaf" },
-        { label: "Suspended", value: data?.filter((s) => s.status === "suspended").length ?? "–", icon: "draft", tone: "magenta" },
+        { label: "All stores", value: data?.length, icon: "store", tone: "ink" },
+        { label: "Waiting for approval", value: data ? pending : undefined, icon: "alert", tone: "marigold", alert: pending > 0, note: pending ? "Review below" : "Queue is clear" },
+        { label: "Live", value: data?.filter((s) => s.status === "active").length, icon: "check", tone: "leaf" },
+        { label: "Suspended", value: data?.filter((s) => s.status === "suspended").length, icon: "draft", tone: "magenta" },
       ]} /></div>
       <ErrorText>{error}</ErrorText>
       <Panel className="overflow-hidden">
@@ -36,6 +36,7 @@ export default function Admin() {
             ))}
           </tbody>
         </table></div>
+        {!data && !error && <SkelRows rows={4} avatar label="Loading stores" />}
         {data?.length === 0 && <Empty icon="store" title="No stores yet" text="New stores appear here for approval as sellers register." />}
       </Panel>
     </Shell>

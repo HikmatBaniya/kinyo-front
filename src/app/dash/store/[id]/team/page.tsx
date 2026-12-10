@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useStoreId } from "@/components/StoreShell";
-import { Avatar, Button, Card, ErrorText, Ico, Input, PageHeader, Panel, icons } from "@/components/ui";
+import { Avatar, Button, Card, ErrorText, Ico, Input, PageHeader, Panel, Skel, SkelRows, icons } from "@/components/ui";
 import { Member } from "@/lib/api";
 import { call, useBusy, useLoad } from "@/lib/client";
 
@@ -28,7 +28,7 @@ export default function Team() {
         {[["owner", "Owner", "Everything, including team and brand.", "bg-ink-900 text-white", icons.store], ["manager", "Manager", "Products, stock and orders. No team changes.", "bg-marigold-100 text-marigold-600", icons.receipt], ["staff", "Staff", "Sees the catalogue and updates stock. No prices.", "bg-magenta-100 text-magenta-600", icons.box]].map(([k, t, d, tone, ic]) => (
           <div key={k} className="dash-in rounded-2xl border border-ink-200 bg-white p-4">
             <div className="flex items-center gap-3"><span className={`grid h-9 w-9 place-items-center rounded-xl ${tone}`}><Ico d={ic} s={16} /></span><p className="font-display font-bold">{t}</p>
-              <span className="tnum ml-auto rounded-full bg-ink-100 px-2 py-0.5 text-xs font-bold text-ink-600">{data?.filter((m) => m.role === k).length ?? 0}</span></div>
+              {data ? <span className="tnum ml-auto rounded-full bg-ink-100 px-2 py-0.5 text-xs font-bold text-ink-600">{data.filter((m) => m.role === k).length}</span> : <Skel className="ml-auto h-5 w-7 !rounded-full" />}</div>
             <p className="mt-2 text-sm text-ink-500">{d}</p>
           </div>
         ))}
@@ -37,6 +37,7 @@ export default function Team() {
         <ErrorText>{error}</ErrorText>
         <Panel className="dash-in h-fit divide-y divide-ink-100 overflow-hidden">
           <div className="px-5 py-4"><h2 className="font-display text-lg font-bold">Members</h2><p className="text-xs text-ink-500">{data?.length ?? 0} people can manage this store</p></div>
+          {!data && !error && <SkelRows rows={3} label="Loading team" />}
           {data?.map((m) => (
             <div key={m.user_id} className="flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-ink-50/60">
               <div className="flex items-center gap-3">

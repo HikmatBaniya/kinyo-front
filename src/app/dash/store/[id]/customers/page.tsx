@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { useStoreId } from "@/components/StoreShell";
-import { Avatar, Badge, Empty, ErrorText, Ico, PageHeader, PageLoading, Panel, Pills, StatTiles, icons } from "@/components/ui";
+import { Avatar, Badge, Empty, ErrorText, Ico, PageHeader, Panel, Pills, Skel, SkelRows, SkelTiles, StatTiles, icons } from "@/components/ui";
 import { Order, formatPrice } from "@/lib/api";
 import { dash } from "@/lib/routes";
 import { call, useLoad } from "@/lib/client";
@@ -52,7 +52,9 @@ export default function Customers() {
       <PageHeader eyebrow="Your regulars" title="Customers" sub="Everyone who has ordered from you, grouped by phone number." />
       <ErrorText>{error}</ErrorText>
 
-      {!data ? !error && <PageLoading /> : !all.length ? (
+      {!data ? !error && (
+        <div aria-busy="true"><SkelTiles /><div className="mt-6 grid gap-6 lg:grid-cols-[1fr_280px]"><div><Skel className="mb-4 h-11 !rounded-xl" /><Panel className="overflow-hidden"><SkelRows rows={6} label="Loading customers" /></Panel></div><Panel className="h-fit p-5"><Skel className="h-5 w-32" /><div className="mt-5 space-y-4">{[0, 1, 2].map((i) => <Skel key={i} className="h-6" />)}</div><Skel className="mt-6 h-24 !rounded-2xl" /></Panel></div></div>
+      ) : !all.length ? (
         <Panel><Empty icon="users" title="No customers yet" text="Every customer who places an order shows up here, with what they bought and how often they come back." /></Panel>
       ) : (
         <>
