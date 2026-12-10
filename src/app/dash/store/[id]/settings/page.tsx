@@ -59,15 +59,15 @@ export default function Settings() {
 
   return (
     <form onSubmit={save}>
-      <PageHeader title="Brand and theme" sub="How your storefront looks and what delivery costs.">
+      <PageHeader eyebrow="Storefront" title="Brand and theme" sub="How your storefront looks and what delivery costs.">
         <Button variant="accent" busy={busy}>{busy ? "Saving…" : "Save changes"}</Button>
       </PageHeader>
       <ErrorText>{err}</ErrorText>
-      {msg && <p role="status" className="mb-4 rounded-lg bg-leaf-100 px-3 py-2 text-sm text-leaf-600">{msg}</p>}
+      {msg && <p role="status" className="mb-4 rounded-xl bg-leaf-100 px-3 py-2 text-sm text-leaf-600">{msg}</p>}
 
       <div className="space-y-6">
-        <Card>
-          <h2 className="mb-4 font-semibold">Store identity</h2>
+        <Card className="dash-in sm:p-6">
+          <h2 className="mb-4 font-display text-lg font-bold">Store identity</h2>
           <div className="flex flex-wrap items-center gap-6">
             <div className="grid h-28 w-28 place-items-center overflow-hidden rounded-2xl border border-dashed border-ink-300 bg-white">
               {f.logo
@@ -87,13 +87,13 @@ export default function Settings() {
           </div>
         </Card>
 
-        <Card>
-          <h2 className="mb-1 font-semibold">Template</h2>
+        <Card className="dash-in sm:p-6">
+          <h2 className="mb-1 font-display text-lg font-bold">Template</h2>
           <p className="mb-4 text-sm text-ink-500">Changes the layout of your whole storefront. Your products stay the same.</p>
           <div role="radiogroup" aria-label="Storefront template" className="grid gap-4 md:grid-cols-3">
             {templates.map((t) => (
               <button key={t.key} type="button" role="radio" aria-checked={f.template === t.key} onClick={() => setF({ ...f, template: t.key })}
-                className={`overflow-hidden rounded-xl border-2 bg-white text-left transition-colors ${f.template === t.key ? "border-ink-900" : "border-ink-200 hover:border-ink-400"}`}>
+                className={`overflow-hidden rounded-2xl border-2 bg-white text-left transition-all ${f.template === t.key ? "border-ink-900 shadow-[0_14px_30px_-18px_rgba(20,24,58,0.5)]" : "border-ink-200 hover:-translate-y-0.5 hover:border-ink-400"}`}>
                 <div className="bg-ink-50"><Mini t={t.key} color={f.primary} /></div>
                 <div className="border-t border-ink-100 p-3"><p className="font-semibold">{t.name}{f.template === t.key && <span className="ml-2 text-xs font-medium text-leaf-600">Selected</span>}</p><p className="text-xs text-ink-500">{t.blurb}</p></div>
               </button>
@@ -109,8 +109,8 @@ export default function Settings() {
           </div>
         </Card>
 
-        <Card>
-          <h2 className="mb-1 font-semibold">Delivery charge</h2>
+        <Card className="dash-in sm:p-6">
+          <h2 className="mb-1 font-display text-lg font-bold">Delivery charge</h2>
           <p className="mb-4 text-sm text-ink-500">Added to every order at checkout.</p>
           <div className="grid max-w-xl gap-4 sm:grid-cols-2">
             <Input label="Delivery charge (Rs.)" type="number" min="0" step="0.01" value={f.fee} onChange={(e) => setF({ ...f, fee: e.target.value })} />

@@ -16,6 +16,7 @@ export function useBusy() {
 }
 
 const KEY = "kinyo_token";
+export const LAST_STORE = "kinyo:last-store";
 export const getToken = () => (typeof window === "undefined" ? null : localStorage.getItem(KEY));
 export const setToken = (t: string | null) => (t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY));
 

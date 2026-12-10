@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useStoreId } from "@/components/StoreShell";
-import { Button, Card, ErrorText, Input, PageHeader, Panel } from "@/components/ui";
+import { Avatar, Button, Card, ErrorText, Ico, Input, PageHeader, Panel, icons } from "@/components/ui";
 import { Member } from "@/lib/api";
 import { call, useBusy, useLoad } from "@/lib/client";
 
@@ -23,27 +23,39 @@ export default function Team() {
   }
   return (
     <>
-      <PageHeader title="Team" sub="Give people the access they need and nothing more." />
-      <div className="max-w-2xl space-y-4">
+      <PageHeader eyebrow="People" title="Team" sub="Give people the access they need and nothing more." />
+      <div className="mb-6 grid gap-3 sm:grid-cols-3">
+        {[["owner", "Owner", "Everything, including team and brand.", "bg-ink-900 text-white", icons.store], ["manager", "Manager", "Products, stock and orders. No team changes.", "bg-marigold-100 text-marigold-600", icons.receipt], ["staff", "Staff", "Sees the catalogue and updates stock. No prices.", "bg-magenta-100 text-magenta-600", icons.box]].map(([k, t, d, tone, ic]) => (
+          <div key={k} className="dash-in rounded-2xl border border-ink-200 bg-white p-4">
+            <div className="flex items-center gap-3"><span className={`grid h-9 w-9 place-items-center rounded-xl ${tone}`}><Ico d={ic} s={16} /></span><p className="font-display font-bold">{t}</p>
+              <span className="tnum ml-auto rounded-full bg-ink-100 px-2 py-0.5 text-xs font-bold text-ink-600">{data?.filter((m) => m.role === k).length ?? 0}</span></div>
+            <p className="mt-2 text-sm text-ink-500">{d}</p>
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <ErrorText>{error}</ErrorText>
-        <Panel className="divide-y divide-ink-100">
+        <Panel className="dash-in h-fit divide-y divide-ink-100 overflow-hidden">
+          <div className="px-5 py-4"><h2 className="font-display text-lg font-bold">Members</h2><p className="text-xs text-ink-500">{data?.length ?? 0} people can manage this store</p></div>
           {data?.map((m) => (
-            <div key={m.user_id} className="flex items-center justify-between px-5 py-3.5">
+            <div key={m.user_id} className="flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-ink-50/60">
               <div className="flex items-center gap-3">
-                <span className="grid h-9 w-9 place-items-center rounded-full bg-ink-100 text-sm font-bold text-ink-700">{m.full_name.slice(0, 1).toUpperCase()}</span>
+                <Avatar name={m.full_name} size={40} />
                 <div><p className="font-semibold">{m.full_name}</p><p className="text-sm text-ink-500">{m.email}</p></div>
               </div>
-              <div className="text-right"><p className="text-sm font-semibold capitalize">{m.role}</p><p className="text-xs text-ink-500">{roleNote[m.role]}</p></div>
+              <div className="text-right"><span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold capitalize ${m.role === "owner" ? "bg-ink-900 text-white" : m.role === "manager" ? "bg-marigold-100 text-marigold-600" : "bg-magenta-100 text-magenta-600"}`}>{m.role}</span><p className="mt-1 hidden text-xs text-ink-500 sm:block">{roleNote[m.role]}</p></div>
             </div>
           ))}
         </Panel>
-        <Card>
-          <h2 className="mb-3 font-semibold">Add a team member</h2>
-          <form onSubmit={invite} className="flex flex-wrap items-end gap-3">
-            <div className="min-w-56 flex-1"><Input label="Email" type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} hint="They need a Kinyo account first." /></div>
-            <label className="text-sm"><span className="mb-1.5 block font-medium text-ink-800">Role</span>
-              <select className="rounded-lg border border-ink-200 bg-white px-3 py-2.5" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="staff">Staff</option><option value="manager">Manager</option></select></label>
-            <Button busy={busy} className="mb-5">{busy ? "Adding…" : "Add member"}</Button>
+        <Card className="dash-in h-fit">
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-leaf-100 text-leaf-600"><Ico d={icons.users} /></span>
+          <h2 className="mt-3 font-display text-lg font-bold">Add a team member</h2>
+          <p className="mb-4 text-sm text-ink-500">A helper for packing, a partner for orders.</p>
+          <form onSubmit={invite} className="space-y-3">
+            <div><Input label="Email" type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} hint="They need a Kinyo account first." /></div>
+            <label className="block text-sm"><span className="mb-1.5 block font-medium text-ink-800">Role</span>
+              <select className="w-full rounded-xl border border-ink-200 bg-white px-3 py-2.5" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="staff">Staff</option><option value="manager">Manager</option></select></label>
+            <Button busy={busy} className="w-full">{busy ? "Adding…" : "Add member"}</Button>
           </form>
           <ErrorText>{err}</ErrorText>
         </Card>
