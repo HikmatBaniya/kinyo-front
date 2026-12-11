@@ -10,12 +10,10 @@ import { openCreateStore, slugify } from "@/components/CreateStoreDialog";
 function StoreCard({ s }: { s: MyStore }) {
   const brand = s.theme.primary ?? "#14183a";
   return (
-    <Panel className="dash-in group overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_24px_40px_-24px_rgba(20,24,58,0.45)]">
+    <Panel className="dash-in overflow-hidden transition-colors hover:border-ink-300">
       <a href={dash(`/store/${s.id}`)} className="block">
         <div className="relative">
         <div className="relative h-32 overflow-hidden" style={{ background: brand }}>
-          <div className="bg-grid-dark absolute inset-0 opacity-70" />
-          <div className="absolute inset-0 opacity-30 transition-opacity duration-500 group-hover:opacity-50" style={{ backgroundImage: "radial-gradient(circle at 15% 10%, #fff 0, transparent 38%), radial-gradient(circle at 95% 100%, #F2A900 0, transparent 40%)" }} />
 <div className="absolute right-4 top-4"><Badge v={s.status} /></div>
         </div>
           <div className="absolute bottom-0 left-5 z-10 translate-y-1/2">
@@ -91,14 +89,11 @@ export default function Stores() {
   return (
     <Shell path="/">
       <section className="dash-in relative mb-8 overflow-hidden rounded-3xl bg-ink-900 p-6 text-white sm:p-8">
-        <div className="bg-grid-dark absolute inset-0" aria-hidden />
-        <div className="absolute -right-20 -top-24 h-72 w-72 rounded-full bg-marigold-500/25 blur-3xl" aria-hidden />
-        <div className="absolute -bottom-24 left-1/3 h-56 w-56 rounded-full bg-magenta-600/20 blur-3xl" aria-hidden />
         <div className="relative flex flex-wrap items-end justify-between gap-6">
           <div>
             <p className="text-sm font-semibold text-marigold-400">{greet}{first && `, ${first}`}</p>
             {loading ? <div className="mt-3 max-w-lg"><Skel dark className="h-8" /><Skel dark className="mt-3 h-4 w-3/4" /></div> : <><h1 className="mt-2 text-3xl font-extrabold leading-tight sm:text-4xl">{data?.length ? <>Your stores are <span className="text-marigold-400">open for business.</span></> : <>Let&apos;s open your <span className="text-marigold-400">first store.</span></>}</h1>
-            <p className="mt-2 max-w-lg text-ink-300">{data?.length ? "Pick a store to handle today's orders, restock and tweak its look." : "Pick a name and an address. Products and a logo come right after."}</p></>}
+            <p className="mt-2 max-w-lg text-ink-300">{data?.length ? null : "Pick a name and an address. Products and a logo come right after."}</p></>}
           </div>
           {!!data?.length && (
             <div className="flex items-center gap-3">

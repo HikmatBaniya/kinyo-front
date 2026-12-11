@@ -92,3 +92,22 @@ export function uploadImageWithProgress(file: File, storeId: string, onProgress:
     xhr.send(fd);
   });
 }
+
+/** Authenticated file download (e.g. the Excel export): fetches as a blob and saves it with the server's filename. */
+export async function download(path: string, storeId: string, fallbackName: string): Promise<void> {
+  const headers: Record<string, string> = { "X-Store-Id": storeId };
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const r = await fetch(`${BROWSER_API}/v1${path}`, { headers });
+  if (!r.ok) {
+    const d = (await r.json().catch(() => ({}))).detail;
+    throw new ApiError(r.status, typeof d === "string" ? d : "Download failed");
+  }
+  const cd = r.headers.get("Content-Disposition") ?? "";
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(cd)?.[1];
+  const name = star ? decodeURIComponent(star) : /filename="?([^";]+)"?/i.exec(cd)?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await r.blob());
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}

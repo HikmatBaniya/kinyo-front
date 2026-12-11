@@ -59,7 +59,7 @@ export default function Settings() {
 
   return (
     <form onSubmit={save}>
-      <PageHeader eyebrow="Storefront" title="Brand and theme" sub="How your storefront looks and what delivery costs.">
+      <PageHeader title="Brand and theme">
         <Button variant="accent" busy={busy}>{busy ? "Saving…" : "Save changes"}</Button>
       </PageHeader>
       <ErrorText>{err}</ErrorText>

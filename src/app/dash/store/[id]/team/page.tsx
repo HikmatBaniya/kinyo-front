@@ -24,7 +24,7 @@ export default function Team() {
   }
   return (
     <>
-      <PageHeader eyebrow="People" title="Team" sub="Give people the access they need and nothing more." />
+      <PageHeader title="Team" />
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         {[["owner", "Owner", "Everything, including team and brand.", "bg-ink-900 text-white", icons.store], ["manager", "Manager", "Products, stock and orders. No team changes.", "bg-marigold-100 text-marigold-600", icons.receipt], ["staff", "Staff", "Sees the catalogue and updates stock. No prices.", "bg-magenta-100 text-magenta-600", icons.box]].map(([k, t, d, tone, ic]) => (
           <div key={k} className="dash-in rounded-2xl border border-ink-200 bg-white p-4">

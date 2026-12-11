@@ -215,7 +215,7 @@ export default function Products() {
 
   return (
     <>
-      <PageHeader eyebrow="Catalogue" title="Products" sub={data ? `${data.counts.all} product${data.counts.all === 1 ? "" : "s"} in your shop${data.counts.archived ? `, ${data.counts.archived} archived` : ""}` : "Your catalogue, stock and photos"}>
+      <PageHeader title="Products" sub={data ? `${data.counts.all} product${data.counts.all === 1 ? "" : "s"} in your shop${data.counts.archived ? `, ${data.counts.archived} archived` : ""}` : "Your catalogue, stock and photos"}>
         <Button variant="accent" onClick={() => setForm({ id: null })}><Ico d={icons.plus} s={16} />Add product</Button>
       </PageHeader>
 
@@ -248,7 +248,7 @@ export default function Products() {
       </div>
 
       {showFilters && (
-        <Panel className="dash-in mb-3 p-4">
+        <Panel className="dash-in relative z-20 mb-3 p-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Select label="Category" value={q.collection} onChange={(v) => setQ({ collection: v })} options={[["", "All categories"], ...collections.map((c) => [c.id, c.title] as [string, string])]} />
             <Select label="Availability" value={q.availability} onChange={(v) => setQ({ availability: v as Q["availability"] })} options={[["", "Any stock level"], ...Object.entries(AVAIL)]} />

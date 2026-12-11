@@ -207,7 +207,6 @@ function ShellSkeleton() {
   return (
     <div role="status" aria-label="Loading your dashboard" className="min-h-screen lg:flex lg:h-screen lg:overflow-hidden">
       <aside className="relative hidden w-[256px] shrink-0 flex-col bg-ink-900 lg:flex">
-        <div className="bg-grid-dark pointer-events-none absolute inset-0 opacity-60" aria-hidden />
         <div className="relative flex h-16 items-center px-5"><Logo light /></div>
         <div className="relative flex-1 px-3"><NavSkeleton /></div>
         <div className="relative m-3 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-2.5"><Skel dark className="h-9 w-9 !rounded-full" /><div className="flex-1"><Skel dark className="h-3 w-24" /><Skel dark className="mt-1.5 h-2 w-32" /></div></div>
@@ -259,10 +258,6 @@ export default function Shell({ children, storeId, path, title }: { children: Re
     <div className="min-h-screen lg:flex lg:h-screen lg:overflow-hidden">
       {open && <button aria-label="Close menu" onClick={() => setOpen(false)} className="fixed inset-0 z-30 bg-ink-950/40 lg:hidden" />}
       <aside className={`fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col bg-ink-900 shadow-xl transition-transform duration-200 motion-reduce:transition-none lg:relative lg:z-auto lg:h-full lg:w-[256px] lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? "translate-x-0" : "invisible -translate-x-full lg:visible"}`}>
-        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-          <div className="bg-grid-dark absolute inset-0 opacity-60" />
-          <div className="absolute -right-24 -top-24 h-56 w-56 rounded-full bg-marigold-500/20 blur-3xl" />
-        </div>
         <div className="relative flex h-16 items-center px-5"><a href={dash("/")}><Logo light /></a></div>
         <nav onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }} className="relative flex-1 overflow-y-auto px-3 pb-4">
           {!stores ? <NavSkeleton /> : stores.length > 0 && <Switcher stores={stores} current={store} />}
@@ -295,8 +290,7 @@ export default function Shell({ children, storeId, path, title }: { children: Re
       </aside>
 
       <div className="relative min-w-0 lg:h-full lg:flex-1 lg:overflow-y-auto">
-        <div className="bg-grid pointer-events-none absolute inset-x-0 top-0 h-[420px]" aria-hidden />
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-ink-200/70 bg-ink-50/80 px-4 backdrop-blur-xl sm:px-5 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-ink-200/70 bg-ink-50 px-4 sm:px-5 lg:px-8">
           <button className="rounded-md p-1.5 text-ink-700 hover:bg-ink-100 lg:hidden" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}><Icon d={I.menu} s={22} /></button>
           <p className="hidden shrink-0 font-display text-lg font-bold md:block">{pageName}</p>
           <div className="flex flex-1 justify-end gap-2 md:justify-center">{navId && <Search storeId={navId} />}</div>

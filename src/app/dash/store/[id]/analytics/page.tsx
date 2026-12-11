@@ -79,7 +79,7 @@ export default function AnalyticsPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Insights" title="Analytics" sub="How customers find your store and what they buy.">
+      <PageHeader title="Analytics">
         <Pills label="Time range" value={days} onChange={setDays} options={ranges.map((r) => ({ v: r, label: `${r} days` }))} />
       </PageHeader>
       <ErrorText>{error.includes("Insufficient") ? "Analytics are only visible to owners and managers." : error}</ErrorText>

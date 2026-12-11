@@ -260,8 +260,8 @@ export default function ProductForm({ storeId, productId, storeUrl, brands, tags
         {/* header */}
         <header className="flex items-center justify-between gap-4 border-b border-ink-200/70 bg-white px-5 py-4 sm:px-7">
           <div className="min-w-0">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-marigold-600">{editing ? "Edit product" : "New product"}</p>
-            <h2 id="pf-title" className="truncate font-display text-xl font-extrabold">{f?.title.trim() || (editing ? "Loading…" : "Untitled product")}</h2>
+            <p className="text-xs font-medium text-ink-500">{editing ? "Edit product" : "New product"}</p>
+            <h2 id="pf-title" className="truncate text-lg font-bold">{f?.title.trim() || (editing ? "Loading…" : "Untitled product")}</h2>
           </div>
           <button type="button" onClick={requestClose} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-500 transition hover:bg-ink-100 hover:text-ink-900" aria-label="Close">
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>

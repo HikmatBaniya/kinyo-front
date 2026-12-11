@@ -24,6 +24,7 @@ export type Cart = { token: string; lines: CartLine[]; subtotal: string; shippin
 export type OrderStatus = "pending" | "confirmed" | "out_for_delivery" | "delivered" | "cancelled";
 export type OrderItem = { product_title: string; variant_title: string; sku: string; image: string | null; unit_price: string; quantity: number; line_total: string };
 export type Order = { id: string; number: number; status: OrderStatus; payment_status: "unpaid" | "paid"; customer_name: string; phone: string; email: string | null; address: string; city: string; notes: string; subtotal: string; shipping: string; total: string; created_at: string; items: OrderItem[] };
+export type OrderPage = { items: Order[]; total: number; counts: Record<OrderStatus | "all" | "open", number>; to_collect: string; delivered_value: string; cities: string[] };
 export type Overview = { pending_orders: number; open_orders: number; revenue: string; published: number; drafts: number; low_stock: number };
 export type Member = { user_id: string; email: string; full_name: string; role: string };
 export type User = { id: string; email: string; full_name: string; is_platform_admin: boolean };

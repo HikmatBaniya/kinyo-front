@@ -10,7 +10,7 @@ export default function Admin() {
   const pending = data?.filter((s) => s.status === "pending").length ?? 0;
   return (
     <Shell path="/admin">
-      <PageHeader eyebrow="Platform admin" title="Platform stores" sub="Approve new stores and keep the platform healthy." />
+      <PageHeader title="Platform stores" />
       <div className="mb-6"><StatTiles cols={4} stats={[
         { label: "All stores", value: data?.length, icon: "store", tone: "ink" },
         { label: "Waiting for approval", value: data ? pending : undefined, icon: "alert", tone: "marigold", alert: pending > 0, note: pending ? "Review below" : "Queue is clear" },

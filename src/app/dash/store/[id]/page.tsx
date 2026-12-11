@@ -138,8 +138,6 @@ export default function Home() {
 
       {/* ---------- hero ---------- */}
       <section className="dash-in relative mb-6 overflow-hidden rounded-3xl bg-ink-900 p-6 text-white sm:p-8">
-        <div className="bg-grid-dark absolute inset-0" aria-hidden />
-        <div className="absolute -right-16 -top-20 h-72 w-72 rounded-full blur-3xl" style={{ background: `${store?.theme.primary && store.theme.primary !== "#14183a" ? store.theme.primary : "#F2A900"}40` }} aria-hidden />
         <div className="relative grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
           <div>
             <p className="flex items-center gap-2 text-sm font-semibold text-marigold-400">
@@ -156,7 +154,7 @@ export default function Home() {
 
           {!store && <div className="w-full rounded-2xl border border-white/10 bg-white/5 p-4 lg:w-80" aria-hidden><Skel dark className="h-2.5 w-24" /><Skel dark className="mt-2.5 h-5 w-48" /><div className="mt-4 grid grid-cols-2 gap-2"><Skel dark className="h-9 !rounded-xl" /><Skel dark className="h-9 !rounded-xl" /></div></div>}
           {store && (
-            <div className="w-full rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur lg:w-80">
+            <div className="w-full rounded-2xl border border-white/10 bg-white/5 p-4 lg:w-80">
               <p className="text-xs font-semibold uppercase tracking-wider text-ink-400">Your storefront</p>
               <a href={url} target="_blank" rel="noreferrer" className="mt-1 block truncate font-display text-lg font-bold hover:text-marigold-400">{storefrontLabel(store.slug)}</a>
               <div className="mt-3 grid grid-cols-2 gap-2">
@@ -318,7 +316,7 @@ export default function Home() {
                 ["Invite team", icons.users, `${base}/team`, "bg-leaf-100 text-leaf-600"],
                 ["Edit look", icons.sparkle, `${base}/settings`, "bg-magenta-100 text-magenta-600"],
               ].map(([label, d, href, tone]) => (
-                <a key={label} href={href} className="group rounded-2xl border border-ink-200 p-3.5 transition-all hover:-translate-y-0.5 hover:border-ink-300 hover:shadow-[0_12px_24px_-16px_rgba(20,24,58,0.4)]">
+                <a key={label} href={href} className="group rounded-2xl border border-ink-200 p-3.5 transition-colors hover:border-ink-300 hover:shadow-[0_12px_24px_-16px_rgba(20,24,58,0.4)]">
                   <span className={`grid h-9 w-9 place-items-center rounded-xl ${tone}`}><Ico d={d} s={17} /></span>
                   <span className="mt-2.5 block text-sm font-semibold">{label}</span>
                 </a>

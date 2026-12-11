@@ -86,13 +86,12 @@ export const Badge = ({ v, children }: { v: string; children?: React.ReactNode }
   </span>
 );
 
-export function PageHeader({ title, children, sub, eyebrow }: { title: string; sub?: string; eyebrow?: string; children?: React.ReactNode }) {
+export function PageHeader({ title, children, sub }: { title: string; sub?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
       <div>
-        {eyebrow && <p className="mb-1.5 text-xs font-bold uppercase tracking-[0.14em] text-marigold-600">{eyebrow}</p>}
-        <h1 className="text-3xl font-extrabold leading-tight sm:text-[34px]">{title}</h1>
-        {sub && <p className="mt-1.5 text-[15px] text-ink-500">{sub}</p>}
+        <h1 className="text-2xl font-bold leading-tight">{title}</h1>
+        {sub && <p className="mt-1 text-sm text-ink-500">{sub}</p>}
       </div>
       {children}
     </div>
@@ -163,7 +162,7 @@ export function StatTiles({ stats, cols = 4 }: { stats: Stat[]; cols?: 3 | 4 | 5
         );
         const cls = "dash-in block rounded-2xl border border-ink-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(20,24,58,0.04)] transition-all sm:p-5";
         return s.href
-          ? <a key={`${i}-${s.label}`} href={s.href} className={`${cls} hover:-translate-y-0.5 hover:border-ink-300 hover:shadow-[0_14px_30px_-18px_rgba(20,24,58,0.35)]`}>{inner}</a>
+          ? <a key={`${i}-${s.label}`} href={s.href} className={`${cls} hover:border-ink-300 hover:shadow-[0_14px_30px_-18px_rgba(20,24,58,0.35)]`}>{inner}</a>
           : <div key={`${i}-${s.label}`} className={cls}>{inner}</div>;
       })}
     </dl>

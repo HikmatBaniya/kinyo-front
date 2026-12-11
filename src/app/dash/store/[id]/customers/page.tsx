@@ -49,7 +49,7 @@ export default function Customers() {
 
   return (
     <>
-      <PageHeader eyebrow="Your regulars" title="Customers" sub="Everyone who has ordered from you, grouped by phone number." />
+      <PageHeader title="Customers" />
       <ErrorText>{error}</ErrorText>
 
       {!data ? !error && (
