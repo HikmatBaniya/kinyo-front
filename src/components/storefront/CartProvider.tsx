@@ -69,7 +69,7 @@ export default function CartProvider({ children }: { children: React.ReactNode }
     <C.Provider value={value}>
       {children}
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center">
-        {toast && <a href={`${prefix}/cart`} className="pointer-events-auto rounded-full bg-ink-900 px-5 py-3 text-sm font-semibold text-white shadow-xl">{toast}. View cart</a>}
+        {toast && <a href={`${prefix}/cart`} className="pointer-events-auto rounded-full bg-ink-900 px-5 py-3 text-sm font-semibold text-surface shadow-xl">{toast}. View cart</a>}
       </div>
     </C.Provider>
   );

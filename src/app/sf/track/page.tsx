@@ -5,7 +5,7 @@ import { ordersKey, sf } from "@/components/storefront/CartProvider";
 import { usePrefix } from "@/components/storefront/StorePrefix";
 
 const label: Record<string, string> = { pending: "Order placed", confirmed: "Confirmed", out_for_delivery: "Out for delivery", delivered: "Delivered", cancelled: "Cancelled" };
-const field = "w-full border border-ink-200 bg-white px-3 py-2.5 focus:border-ink-700 focus:outline-none focus:ring-2 focus:ring-marigold-500/40";
+const field = "w-full border border-ink-200 bg-surface px-3 py-2.5 focus:border-ink-700 focus:outline-none focus:ring-2 focus:ring-marigold-500/40";
 
 export default function Track() {
   const prefix = usePrefix();
@@ -31,11 +31,11 @@ export default function Track() {
     <div className="mx-auto max-w-xl">
       <h1 className="text-3xl font-bold">Track your order</h1>
       <p className="mt-1 text-ink-500">Use the order number from your confirmation and the phone number you gave at checkout.</p>
-      <form onSubmit={find} className="mt-6 space-y-4 border border-ink-200 bg-white p-5" style={{ borderRadius: "var(--r)" }}>
+      <form onSubmit={find} className="mt-6 space-y-4 border border-ink-200 bg-surface p-5" style={{ borderRadius: "var(--r)" }}>
         <label className="block text-sm"><span className="mb-1.5 block font-medium">Order number</span><input required inputMode="numeric" className={field} style={{ borderRadius: "var(--r)" }} value={num} onChange={(e) => setNum(e.target.value)} placeholder="1001" /></label>
         <label className="block text-sm"><span className="mb-1.5 block font-medium">Phone number</span><input required inputMode="tel" className={field} style={{ borderRadius: "var(--r)" }} value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" /></label>
         {err && <p role="alert" className="text-sm text-magenta-600">{err}</p>}
-        <button className="w-full py-3 font-semibold text-white" style={{ background: "var(--brand)", borderRadius: "var(--r)" }}>Find my order</button>
+        <button className="w-full py-3 font-semibold" style={{ background: "var(--brand)", color: "var(--on-brand)", borderRadius: "var(--btn-r)" }}>Find my order</button>
       </form>
 
       {!!mine?.length && (

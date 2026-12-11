@@ -42,7 +42,7 @@ export default function OrderPage() {
         <p className="mt-1 text-sm text-ink-500">Enter the phone number you used at checkout.</p>
         <input required inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-4 w-full border border-ink-200 px-3 py-2.5" style={{ borderRadius: "var(--r)" }} aria-label="Phone number" />
         {err && <p role="alert" className="mt-2 text-sm text-magenta-600">{err}</p>}
-        <button className="mt-4 w-full py-3 font-semibold text-white" style={{ background: "var(--brand)", borderRadius: "var(--r)" }}>Find my order</button>
+        <button className="mt-4 w-full py-3 font-semibold" style={{ background: "var(--brand)", color: "var(--on-brand)", borderRadius: "var(--btn-r)" }}>Find my order</button>
       </form>
     );
 

@@ -1,17 +1,16 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useStoreId } from "@/components/StoreShell";
 import { Button, Card, ErrorText, PageHeader, Skel, Spinner } from "@/components/ui";
 import { DEFAULT_FILTERS, FilterSettings, HeaderDisplay, MyStore, Template, mediaUrl } from "@/lib/api";
 import { call, uploadImage, useBusy, useLoad } from "@/lib/client";
 import { storefrontLabel } from "@/lib/routes";
+import { Design, GROUPS, Group, IMAGE, TEMPLATES, TEMPLATE_IDS, designVars, headingWeight, resolveDesign } from "@/lib/design";
+import { allFontClasses } from "@/lib/fonts";
 
 const swatches = ["#14183a", "#b8145a", "#1f7a4d", "#c2410c", "#0e5a8a", "#6d28d9", "#a16207", "#0f766e"];
-const templates: { key: Template; name: string; blurb: string }[] = [
-  { key: "market", name: "Market", blurb: "Clean grid. Fits any catalogue." },
-  { key: "boutique", name: "Boutique", blurb: "Airy and editorial. Strong photos." },
-  { key: "bazaar", name: "Bazaar", blurb: "Bold and dense. Many products." },
-];
+const groups = Object.keys(GROUPS) as Group[];
 
 type Form = {
   logo: string | null; header: HeaderDisplay; template: Template; primary: string; tagline: string;
@@ -34,6 +33,7 @@ export default function Brand() {
   const [msg, setMsg] = useState("");
   const [uploading, setUploading] = useState<"logo" | "banner" | null>(null);
   const [busy, run] = useBusy();
+  const [browsing, setBrowsing] = useState(false);
 
   useEffect(() => { if (store) { const v = fromStore(store); setF(v); setSaved(v); } }, [store]);
   const dirty = useMemo(() => !!f && !!saved && JSON.stringify(f) !== JSON.stringify(saved), [f, saved]);
@@ -53,7 +53,8 @@ export default function Brand() {
       try {
         await call("/store/settings", { method: "PATCH", storeId: id, body: {
           logo_url: f.logo,
-          theme: { header: f.header, template: f.template, primary: f.primary, tagline: f.tagline.trim(), banner_url: f.banner,
+          // design (owner overrides) is not edited here yet; send it back so saving keeps it.
+          theme: { design: store?.theme.design ?? {}, header: f.header, template: f.template, primary: f.primary, tagline: f.tagline.trim(), banner_url: f.banner,
                    banner_title: f.title.trim(), banner_subtitle: f.subtitle.trim(), banner_cta: f.cta.trim(), filters: f.filters },
         } });
         setSaved(f); setMsg("Saved. Your storefront is updated."); reload();
@@ -155,20 +156,20 @@ export default function Brand() {
           </Section>
 
           {/* ---------- template ---------- */}
-          <Section title="Layout" sub="Changes how your whole storefront is arranged. Products stay the same.">
-            <div role="radiogroup" aria-label="Storefront layout" className="grid gap-3 sm:grid-cols-3">
-              {templates.map((t) => {
-                const on = f.template === t.key;
-                return (
-                  <button key={t.key} type="button" role="radio" aria-checked={on} onClick={() => set("template", t.key)}
-                    className={`relative overflow-hidden rounded-2xl border-2 bg-white text-left transition ${on ? "border-ink-900 shadow-[0_14px_30px_-18px_rgba(20,24,58,0.5)]" : "border-ink-200 hover:-translate-y-0.5 hover:border-ink-400"}`}>
-                    {on && <span className="absolute right-2 top-2 z-10 grid h-5 w-5 place-items-center rounded-full bg-ink-900 text-[10px] text-white">✓</span>}
-                    <div className="bg-ink-50"><Mini t={t.key} color={f.primary} /></div>
-                    <div className="border-t border-ink-100 p-3"><p className="text-sm font-semibold">{t.name}</p><p className="text-xs text-ink-500">{t.blurb}</p></div>
-                  </button>
-                );
-              })}
+          <Section title="Template" sub="Changes the whole look of your storefront: fonts, colours, layout. Products stay the same.">
+            <div role="radiogroup" aria-label="Template" className={`grid grid-cols-2 gap-3 sm:grid-cols-4 ${allFontClasses}`}>
+              {shortlist(f.template).map((id) => (
+                <TemplateCard key={id} id={id} on={f.template === id} color={f.primary} onPick={() => set("template", id)} />
+              ))}
             </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-ink-50 px-4 py-3">
+              <p className="text-sm text-ink-600">Using <b className="text-ink-900">{TEMPLATES[f.template].name}</b> · {TEMPLATE_IDS.length} templates for fashion, food, crafts, tech, beauty and more.</p>
+              <Button type="button" variant="ghost" onClick={() => setBrowsing(true)}>Browse all templates</Button>
+            </div>
+            {browsing && store && (
+              <TemplateBrowser name={store.name} slug={store.slug} f={f} onClose={() => setBrowsing(false)}
+                onApply={(id) => { set("template", id); setBrowsing(false); }} />
+            )}
           </Section>
 
           {/* ---------- shop filters ---------- */}
@@ -289,70 +290,162 @@ function UploadButton({ label, busy, onFile, small }: { label: string; busy: boo
   );
 }
 
-function Mini({ t, color }: { t: Template; color: string }) {
-  const tile = <div className="aspect-[4/5] rounded-sm bg-ink-200" />;
-  if (t === "boutique")
-    return (<div className="space-y-1.5 p-2.5"><div className="text-center text-[10px] font-semibold" style={{ color, fontFamily: "serif" }}>Store name</div>
-      <div className="grid grid-cols-[1.4fr_1fr] gap-1.5"><div className="aspect-[4/5] rounded-sm bg-ink-200" /><div className="flex flex-col justify-center gap-1"><div className="h-1.5 w-full rounded bg-ink-300" /><div className="h-1.5 w-2/3 rounded bg-ink-200" /></div></div></div>);
-  if (t === "bazaar")
-    return (<div><div className="h-5 w-full" style={{ background: color }} /><div className="grid grid-cols-4 gap-1 p-2">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <div key={i} className="aspect-square rounded-sm border-2 border-ink-900 bg-ink-100" />)}</div></div>);
-  return (<div className="space-y-1.5 p-2.5"><div className="flex items-center justify-between"><div className="text-[10px] font-bold" style={{ color }}>Store name</div><div className="h-2 w-8 rounded-full bg-ink-100" /></div>
-    <div className="grid grid-cols-3 gap-1.5">{tile}{tile}{tile}</div></div>);
+/** Brand page shortlist: the current template first, then others from its group, topped up with popular picks: four in all. */
+const POPULAR: Template[] = ["market", "boutique", "atelier", "harvest", "circuit", "pop"];
+function shortlist(cur: Template): Template[] {
+  const same = TEMPLATE_IDS.filter((id) => id !== cur && TEMPLATES[id].group === TEMPLATES[cur].group);
+  return [...new Set([cur, ...same, ...POPULAR])].slice(0, 4);
+}
+
+function TemplateCard({ id, on, color, onPick, onOpen }: { id: Template; on: boolean; color: string; onPick: () => void; onOpen?: () => void }) {
+  return (
+    <button type="button" role="radio" aria-checked={on} onClick={onPick} onDoubleClick={onOpen}
+      className={`relative shrink-0 overflow-hidden rounded-2xl border-2 bg-white text-left transition ${on ? "border-ink-900 shadow-[0_14px_30px_-18px_rgba(20,24,58,0.5)]" : "border-ink-200 hover:-translate-y-0.5 hover:border-ink-400"}`}>
+      {on && <span className="absolute right-2 top-2 z-10 grid h-5 w-5 place-items-center rounded-full bg-ink-900 text-[10px] text-white">✓</span>}
+      <Mini design={TEMPLATES[id].design} color={color} />
+      <div className="border-t border-ink-100 p-3"><p className="text-sm font-semibold">{TEMPLATES[id].name}</p><p className="line-clamp-2 text-xs text-ink-500">{TEMPLATES[id].blurb}</p></div>
+    </button>
+  );
+}
+
+/** Every template, filterable by business type, with a large live preview of the one being looked at. */
+function TemplateBrowser({ name, slug, f, onClose, onApply }: { name: string; slug: string; f: Form; onClose: () => void; onApply: (id: Template) => void }) {
+  const [pick, setPick] = useState<Template>(f.template);
+  const [group, setGroup] = useState<Group | "all">("all");
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", k);
+    const o = document.body.style.overflow; document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", k); document.body.style.overflow = o; };
+  }, [onClose]);
+  const ids = TEMPLATE_IDS.filter((id) => group === "all" || TEMPLATES[id].group === group);
+  const chip = (on: boolean) => `whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition ${on ? "bg-ink-900 text-white" : "bg-ink-50 text-ink-600 hover:bg-ink-100"}`;
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-stretch justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="tpl-title">
+      <div className="dialog-fade absolute inset-0 bg-ink-950/50" onClick={onClose} />
+      <div className="dialog-pop relative flex max-h-full w-full max-w-6xl flex-col overflow-hidden bg-white shadow-2xl sm:max-h-[90vh] sm:rounded-2xl">
+        <div className="flex items-center justify-between gap-3 border-b border-ink-100 px-5 py-4">
+          <div><h2 id="tpl-title" className="text-lg font-bold">Choose a template</h2><p className="text-xs text-ink-500">Click one to preview it with your logo, colour and banner.</p></div>
+          <button type="button" onClick={onClose} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-full text-ink-500 hover:bg-ink-50">✕</button>
+        </div>
+        <div className="flex gap-1.5 overflow-x-auto border-b border-ink-100 px-5 py-3">
+          <button type="button" className={chip(group === "all")} onClick={() => setGroup("all")}>All ({TEMPLATE_IDS.length})</button>
+          {groups.map((g) => <button key={g} type="button" className={chip(group === g)} onClick={() => setGroup(g)}>{GROUPS[g]}</button>)}
+        </div>
+        <div className="grid min-h-0 flex-1 lg:grid-cols-[1fr_380px]">
+          <div role="radiogroup" aria-label="Templates" className={`grid auto-rows-max content-start grid-cols-2 gap-3 overflow-y-auto p-5 sm:grid-cols-3 ${allFontClasses}`}>
+            {ids.map((id) => <TemplateCard key={id} id={id} on={pick === id} color={f.primary} onPick={() => setPick(id)} onOpen={() => onApply(id)} />)}
+          </div>
+          <div className="hidden overflow-y-auto border-l border-ink-100 bg-ink-50 p-5 lg:block">
+            <Preview name={name} slug={slug} f={{ ...f, template: pick }} />
+          </div>
+        </div>
+        <div className="flex items-center justify-between gap-3 border-t border-ink-100 px-5 py-3">
+          <p className="min-w-0 truncate text-sm"><b>{TEMPLATES[pick].name}</b> <span className="text-ink-500">· {TEMPLATES[pick].blurb}</span></p>
+          <div className="flex shrink-0 gap-2">
+            <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+            <Button type="button" onClick={() => onApply(pick)} disabled={pick === f.template}>{pick === f.template ? "Current template" : "Use this template"}</Button>
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+const COLS = { comfortable: "grid-cols-3", airy: "grid-cols-2", dense: "grid-cols-4", large: "grid-cols-2" } as const;
+
+/** One product tile drawn the way the design's card variant draws it. */
+function Tile({ d, tint, small }: { d: Design; tint: string; small?: boolean }) {
+  const shape = IMAGE[d.tokens.image];
+  const r = { borderRadius: `calc(var(--r) * ${small ? 0.35 : 0.5})` };
+  const line = <div className={`${small ? "mt-1 h-1" : "mt-1.5 h-1.5"} w-3/4 rounded bg-ink-200`} />;
+  switch (d.sections.card) {
+    case "bold": return <div className="overflow-hidden rounded-sm border-2 border-ink-900 bg-surface"><div className={shape} style={{ background: tint }} /><div className="h-1.5" style={{ background: "var(--accent)" }} /></div>;
+    case "framed": return <div className={`border border-ink-200 bg-surface ${small ? "p-0.5" : "p-1"}`} style={r}><div className={shape} style={{ ...r, background: tint }} />{line}</div>;
+    case "overlay": return <div className={`relative overflow-hidden ${shape}`} style={{ ...r, background: tint }}><div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/60 to-transparent" /></div>;
+    case "editorial": return <div><div className={shape} style={{ background: tint }} /><div className={`mx-auto ${small ? "mt-1 h-1" : "mt-1.5 h-1.5"} w-1/2 rounded bg-ink-200`} /></div>;
+    default: return <div><div className={shape} style={{ ...r, background: tint }} />{line}</div>;
+  }
+}
+
+const TINTS = ["#fde3ee", "#fff1cc", "#dcf3e7", "#e0ecff", "#f3e8ff", "#ffe4d6", "#e6f6f4", "#fdecc8"];
+
+/** Thumbnail of a template, drawn from its own design settings in the store's colour. */
+function Mini({ design: d, color }: { design: Design; color: string }) {
+  const n = { comfortable: 3, airy: 2, dense: 4, large: 2 }[d.sections.grid];
+  const head = d.sections.header;
+  return (
+    <div className="sf h-[132px] overflow-hidden" style={designVars(d, color)}>
+      {head === "bar"
+        ? <div className="flex h-5 items-center px-2" style={{ background: "var(--brand)" }}><span className="h-1.5 w-8 rounded-full opacity-80" style={{ background: "var(--on-brand)" }} /></div>
+        : <div className={`flex items-center px-2.5 ${head === "centered" ? "justify-center border-b border-ink-100 bg-surface py-1.5" : head === "minimal" ? "pt-2.5" : "border-b border-ink-100 bg-surface py-1.5"}`}>
+            <span className={`text-[11px] leading-none ${headingWeight(d.tokens)} font-display`} style={{ color: "var(--brand-ink)" }}>Aa Store</span>
+          </div>}
+      <div className="p-2">
+        {d.sections.intro === "block" && <div className="mb-1.5 h-4" style={{ background: "var(--brand)", borderRadius: "calc(var(--r) * 0.3)" }} />}
+        {d.sections.intro === "statement" && <div className="mb-1.5 flex justify-center"><span className={`font-display text-[13px] leading-none ${headingWeight(d.tokens)}`} style={{ color: "var(--brand-ink)" }}>Store</span></div>}
+        {d.sections.intro === "featured" && <div className="mb-1.5 grid grid-cols-[1.3fr_1fr] gap-1.5"><div className="h-7" style={{ background: TINTS[5] }} /><div className="flex flex-col justify-center gap-1"><div className="h-1.5 rounded bg-ink-300" /><div className="h-1 w-2/3 rounded bg-ink-200" /></div></div>}
+        <div className={`grid gap-1.5 ${COLS[d.sections.grid]}`}>{Array.from({ length: n }, (_, i) => <Tile key={i} d={d} tint={TINTS[i]} small />)}</div>
+      </div>
+    </div>
+  );
 }
 
 /** A small, faithful sketch of the storefront: announcement, header, banner, products in the chosen layout. */
 function Preview({ name, slug, f }: { name: string; slug: string; f: Form }) {
-  const serif = f.template === "boutique";
-  const cols = f.template === "bazaar" ? "grid-cols-4" : f.template === "boutique" ? "grid-cols-2" : "grid-cols-3";
-  const n = f.template === "bazaar" ? 8 : f.template === "boutique" ? 4 : 6;
-  const tints = ["#fde3ee", "#fff1cc", "#dcf3e7", "#e0ecff", "#f3e8ff", "#ffe4d6"];
+  const d = resolveDesign({ template: f.template });
+  const head = d.sections.header;
+  const brandText = { color: head === "bar" ? "var(--on-brand)" : "var(--brand-ink)" };
+  const n = { comfortable: 6, airy: 4, dense: 8, large: 4 }[d.sections.grid];
+  const chip = d.tokens.controls === "boxed" ? "rounded-sm border-2" : "rounded-full border";
   return (
     <div className="overflow-hidden rounded-3xl border border-ink-200 bg-white shadow-[0_24px_60px_-30px_rgba(20,24,58,0.45)]">
       <div className="flex items-center gap-1.5 border-b border-ink-100 bg-ink-50 px-3 py-2">
         <i className="h-2 w-2 rounded-full bg-[#ff6159]" /><i className="h-2 w-2 rounded-full bg-[#ffbd2e]" /><i className="h-2 w-2 rounded-full bg-[#28c941]" />
         <span className="ml-2 flex-1 truncate rounded bg-white px-2 py-0.5 font-mono text-[10px] text-ink-500 ring-1 ring-ink-100">{storefrontLabel(slug)}</span>
       </div>
-      {f.tagline && <p className="truncate px-3 py-1.5 text-center text-[10px] font-semibold text-white" style={{ background: f.primary }}>{f.tagline}</p>}
-      <div className={`flex items-center gap-2 px-4 py-3 ${serif ? "justify-center" : ""}`}>
-        {f.logo && f.header !== "name" && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={mediaUrl(f.logo)} alt="" className={`rounded object-contain ${f.header === "logo" ? "h-9 max-w-[120px]" : "h-7 w-7"}`} />
-        )}
-        {(!f.logo || f.header !== "logo") && <span className="truncate text-sm font-bold" style={{ color: f.primary, fontFamily: serif ? "serif" : undefined }}>{name}</span>}
-        {!serif && <span className="ml-auto h-2 w-10 rounded-full bg-ink-100" />}
-      </div>
-      {f.banner && (
-        <div className="relative mx-3 overflow-hidden rounded-xl">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={mediaUrl(f.banner)} alt="" className="aspect-[3/1] w-full object-cover" />
-          {(f.title || f.subtitle || f.cta) && (
-            <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/60 via-black/20 to-transparent p-3 text-white">
-              {f.title && <p className="truncate text-sm font-extrabold leading-tight">{f.title}</p>}
-              {f.subtitle && <p className="truncate text-[10px] opacity-90">{f.subtitle}</p>}
-              {f.cta && <span className="mt-1.5 w-fit rounded-md bg-white px-2 py-0.5 text-[10px] font-bold" style={{ color: f.primary }}>{f.cta}</span>}
-            </div>
+      <div className={`sf ${allFontClasses}`} style={designVars(d, f.primary)}>
+        {f.tagline && <p className="truncate px-3 py-1.5 text-center text-[10px] font-semibold" style={d.tokens.announce === "dark" ? { background: "#0f1230", color: "#fff" } : { background: "var(--brand)", color: "var(--on-brand)" }}>{f.tagline}</p>}
+        <div className={`flex items-center gap-2 px-4 py-3 ${head === "centered" ? "justify-center border-b border-ink-100 bg-surface" : head === "classic" ? "border-b border-ink-100 bg-surface" : ""}`} style={head === "bar" ? { background: "var(--brand)" } : undefined}>
+          {f.logo && f.header !== "name" && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={mediaUrl(f.logo)} alt="" className={`rounded object-contain ${f.header === "logo" ? "h-9 max-w-[120px]" : "h-7 w-7"}`} />
           )}
+          {(!f.logo || f.header !== "logo") && <span className={`font-display truncate text-sm ${headingWeight(d.tokens)}`} style={brandText}>{name}</span>}
+          {head !== "centered" && <span className="ml-auto h-2 w-10 rounded-full bg-ink-100" />}
         </div>
-      )}
-      <div className="p-3">
-        <p className="mb-2 text-xs font-bold" style={{ color: f.primary, fontFamily: serif ? "serif" : undefined }}>All products</p>
-        {f.filters.enabled && (
-          <div className="mb-2 flex flex-wrap gap-1">
-            {f.filters.category && <span className="rounded-full border border-ink-200 px-2 py-0.5 text-[9px] font-semibold">Category ▾</span>}
-            {f.filters.price && <span className="rounded-full border border-ink-200 px-2 py-0.5 text-[9px] font-semibold">Price ▾</span>}
-            {f.filters.stock && <span className="rounded-full border border-ink-200 px-2 py-0.5 text-[9px] font-semibold">In stock</span>}
-            {f.filters.sale && <span className="rounded-full border border-ink-200 px-2 py-0.5 text-[9px] font-semibold">On sale</span>}
-            {f.filters.sort && <span className="ml-auto rounded-full border border-ink-200 px-2 py-0.5 text-[9px] font-semibold">Sort ▾</span>}
+        {f.banner && (
+          <div className="relative mx-3 mt-3 overflow-hidden" style={{ borderRadius: d.tokens.frame === "sharp" ? 0 : 12 }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={mediaUrl(f.banner)} alt="" className="aspect-[3/1] w-full object-cover" />
+            {(f.title || f.subtitle || f.cta) && (
+              <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/60 via-black/20 to-transparent p-3 text-white">
+                {f.title && <p className="font-display truncate text-sm font-extrabold leading-tight">{f.title}</p>}
+                {f.subtitle && <p className="truncate text-[10px] opacity-90">{f.subtitle}</p>}
+                {f.cta && <span className="mt-1.5 w-fit rounded-md bg-white px-2 py-0.5 text-[10px] font-bold" style={{ color: f.primary }}>{f.cta}</span>}
+              </div>
+            )}
           </div>
         )}
-        <div className={`grid gap-2 ${cols}`}>
-          {Array.from({ length: n }, (_, i) => (
-            <div key={i}>
-              <div className={`aspect-[4/5] rounded-md ${f.template === "bazaar" ? "border-2 border-ink-900" : ""}`} style={{ background: tints[i % tints.length] }} />
-              <div className="mt-1 h-1.5 w-3/4 rounded bg-ink-100" />
+        <div className="p-3">
+          {d.sections.intro === "block"
+            ? <div className="mb-2 px-3 py-2.5" style={{ background: "var(--brand)", color: "var(--on-brand)", borderRadius: "calc(var(--r) * 0.6)" }}><p className="font-display text-sm font-extrabold">Everything at {name}</p></div>
+            : d.sections.intro === "statement"
+              ? <p className={`font-display mb-3 mt-1 text-center text-xl ${headingWeight(d.tokens)}`} style={{ color: "var(--brand-ink)" }}>{name}</p>
+              : <p className={`font-display mb-2 text-xs font-bold ${d.sections.intro === "featured" ? "text-center" : ""}`} style={{ color: "var(--brand-ink)" }}>{d.sections.intro === "featured" ? "The collection" : "All products"}</p>}
+          {f.filters.enabled && (
+            <div className="mb-2 flex flex-wrap gap-1">
+              {f.filters.category && <span className={`${chip} border-ink-200 px-2 py-0.5 text-[9px] font-semibold`}>Category ▾</span>}
+              {f.filters.price && <span className={`${chip} border-ink-200 px-2 py-0.5 text-[9px] font-semibold`}>Price ▾</span>}
+              {f.filters.stock && <span className={`${chip} border-ink-200 px-2 py-0.5 text-[9px] font-semibold`}>In stock</span>}
+              {f.filters.sale && <span className={`${chip} border-ink-200 px-2 py-0.5 text-[9px] font-semibold`}>On sale</span>}
+              {f.filters.sort && <span className={`${chip} ml-auto border-ink-200 px-2 py-0.5 text-[9px] font-semibold`}>Sort ▾</span>}
             </div>
-          ))}
+          )}
+          <div className={`grid gap-2 ${COLS[d.sections.grid]}`}>{Array.from({ length: n }, (_, i) => <Tile key={i} d={d} tint={TINTS[i % TINTS.length]} />)}</div>
         </div>
+        {d.sections.footer === "brand" && <div className="h-6" style={{ background: "var(--brand)" }} />}
       </div>
     </div>
   );

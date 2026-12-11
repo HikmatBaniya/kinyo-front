@@ -34,7 +34,7 @@ export default function FilterBar({ settings, facets, currency, shape }: { setti
   const clearAll = () => update({ category: null, min: null, max: null, stock: null, sale: null });
 
   if (!Object.values(show).some(Boolean)) return null;
-  const pill = (on: boolean) => `inline-flex h-9 items-center gap-1.5 whitespace-nowrap border px-3.5 text-sm font-semibold transition ${shape === "boxed" ? "rounded-md border-2" : "rounded-full"} ${on ? "border-[var(--brand)] bg-[var(--brand)] text-white" : "border-ink-200 bg-white text-ink-800 hover:border-ink-400"}`;
+  const pill = (on: boolean) => `inline-flex h-9 items-center gap-1.5 whitespace-nowrap border px-3.5 text-sm font-semibold transition ${shape === "boxed" ? "rounded-md border-2" : "rounded-full"} ${on ? "border-[var(--brand)] bg-[var(--brand)] text-[var(--on-brand)]" : "border-ink-200 bg-surface text-ink-800 hover:border-ink-400"}`;
   const cat = facets.collections.find((c) => c.slug === cur.category);
 
   const controls = (stacked: boolean) => (
@@ -66,7 +66,7 @@ export default function FilterBar({ settings, facets, currency, shape }: { setti
     <label className="relative inline-flex items-center gap-2 text-sm">
       <span className="hidden text-ink-500 sm:inline">Sort</span>
       <select value={cur.sort} onChange={(e) => update({ sort: e.target.value === "featured" ? null : e.target.value })}
-        className="h-9 cursor-pointer appearance-none rounded-full border border-ink-200 bg-white pl-3.5 pr-8 text-sm font-semibold hover:border-ink-400 focus:outline-none focus:ring-2 focus:ring-[var(--brand)]">
+        className="h-9 cursor-pointer appearance-none rounded-full border border-ink-200 bg-surface pl-3.5 pr-8 text-sm font-semibold hover:border-ink-400 focus:outline-none focus:ring-2 focus:ring-[var(--brand)]">
         {Object.entries(SORT_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
       <span className="pointer-events-none absolute right-3 text-xs text-ink-500">▾</span>
@@ -94,7 +94,7 @@ export default function FilterBar({ settings, facets, currency, shape }: { setti
       {sheet && (
         <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Filters">
           <div className="absolute inset-0 bg-black/40" onClick={() => setSheet(false)} />
-          <div className="absolute inset-x-0 bottom-0 max-h-[80vh] overflow-y-auto rounded-t-3xl bg-white p-5 pb-8 shadow-2xl">
+          <div className="absolute inset-x-0 bottom-0 max-h-[80vh] overflow-y-auto rounded-t-3xl bg-surface p-5 pb-8 shadow-2xl">
             <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-ink-200" />
             <div className="mb-4 flex items-center justify-between">
               <p className="text-lg font-bold">Filters</p>
@@ -128,7 +128,7 @@ function Menu({ title, label, active, pill, stacked, children }: { title: string
   return (
     <div ref={ref} className="relative">
       <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className={pill(active)}>{label}<span className="text-xs opacity-70">▾</span></button>
-      {open && <div className="absolute left-0 top-full z-30 mt-2 w-64 rounded-2xl border border-ink-200 bg-white p-2 shadow-[0_18px_40px_-12px_rgba(20,24,58,0.3)]">{children(() => setOpen(false))}</div>}
+      {open && <div className="absolute left-0 top-full z-30 mt-2 w-64 rounded-2xl border border-ink-200 bg-surface p-2 shadow-[0_18px_40px_-12px_rgba(20,24,58,0.3)]">{children(() => setOpen(false))}</div>}
     </div>
   );
 }
@@ -154,7 +154,7 @@ function PriceForm({ min, max, floor, ceil, currency, onApply }: { min: string; 
       </div>
       <div className="mt-3 flex gap-2">
         {(min || max) && <button type="button" onClick={() => onApply(null, null)} className="h-9 flex-1 rounded-xl border border-ink-200 text-sm font-semibold hover:bg-ink-50">Reset</button>}
-        <button className="h-9 flex-1 rounded-xl text-sm font-semibold text-white" style={{ background: "var(--brand)" }}>Apply</button>
+        <button className="h-9 flex-1 rounded-xl text-sm font-semibold" style={{ background: "var(--brand)", color: "var(--on-brand)" }}>Apply</button>
       </div>
     </form>
   );

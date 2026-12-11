@@ -1,5 +1,5 @@
 import { Product, Store, formatPrice, mediaUrl } from "@/lib/api";
-import { CardVariant, Design, GridVariant, headingFont } from "@/lib/design";
+import { CardVariant, Design, GridVariant, headingFont, headingWeight, isSerif } from "@/lib/design";
 import ProductCard from "./Cards";
 
 type P = {
@@ -21,9 +21,10 @@ const GRID: Record<GridVariant, string> = {
   comfortable: "grid grid-cols-2 gap-x-5 gap-y-9 md:grid-cols-3 lg:grid-cols-4",
   airy: "grid grid-cols-2 gap-x-8 gap-y-14 md:grid-cols-3",
   dense: "grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-5",
+  large: "grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3",
 };
 /** Boxed cards stretch to the tallest card in their row. */
-const STRETCH: Record<CardVariant, boolean> = { standard: false, editorial: false, bold: true };
+const STRETCH: Record<CardVariant, boolean> = { standard: false, editorial: false, bold: true, framed: true, overlay: false };
 
 function Grid({ products, store, design, prefix }: { products: Product[]; store: Store; design: Design; prefix: string }) {
   const stretch = STRETCH[design.sections.card];
@@ -44,7 +45,7 @@ function TitleIntro({ products, q, design, prefix, toolbar, narrowed, total, sto
   return (
     <>
       <div className={`${toolbar ? "mb-4" : "mb-8"} flex flex-wrap items-end justify-between gap-2`}>
-        <h1 className={`${headingFont(design.tokens)} text-4xl font-bold`} style={{ color: "var(--brand)" }}>{q ? `Results for “${q}”` : "All products"}</h1>
+        <h1 className={`${headingFont()} text-4xl font-bold`} style={{ color: "var(--brand-ink)" }}>{q ? `Results for “${q}”` : "All products"}</h1>
         <p className="text-sm text-ink-500">{count(n)}{q && <> · <a href={`${prefix}/`} className="font-medium underline">Clear search</a></>}</p>
       </div>
       {toolbar}
@@ -58,7 +59,7 @@ function FeaturedIntro({ store, products, q, design, prefix, toolbar, narrowed }
   const plain = !q && !narrowed;
   const hero = plain ? products[0] : undefined;
   const rest = plain ? products.slice(1) : products;
-  const font = headingFont(design.tokens);
+  const font = headingFont();
   return (
     <>
       {hero && (
@@ -71,7 +72,7 @@ function FeaturedIntro({ store, products, q, design, prefix, toolbar, narrowed }
             <p className="text-sm text-ink-500">Featured</p>
             <h1 className={`mt-2 ${font} text-4xl leading-tight md:text-5xl`}>{hero.title}</h1>
             <p className="tnum mt-4 text-lg">{formatPrice(Math.min(...hero.variants.map((v) => Number(v.price))), store.currency)}</p>
-            <span className="mt-6 inline-block border-b-2 pb-0.5 text-sm font-semibold" style={{ borderColor: "var(--brand)", color: "var(--brand)" }}>Shop this piece</span>
+            <span className="mt-6 inline-block border-b-2 pb-0.5 text-sm font-semibold" style={{ borderColor: "var(--brand-ink)", color: "var(--brand-ink)" }}>Shop this piece</span>
           </div>
         </a>
       )}
@@ -89,9 +90,9 @@ function BlockIntro({ store, products, q, design, prefix, toolbar, narrowed, tot
   const outlined = design.tokens.frame === "outlined";
   return (
     <>
-      <div className={`mb-8 px-6 py-8 ${outlined ? "rounded-md border-2 border-ink-900" : design.tokens.frame === "soft" ? "rounded-3xl" : ""}`} style={{ background: "var(--brand)" }}>
-        <h1 className={`${headingFont(design.tokens)} text-4xl font-extrabold text-white md:text-5xl`}>{q ? `Results for “${q}”` : `Everything at ${store.name}`}</h1>
-        <p className="mt-2 text-white/80">{count(n)}{q ? <> · <a href={`${prefix}/`} className="underline">Clear search</a></> : " · pay cash when it arrives"}</p>
+      <div className={`mb-8 px-6 py-8 ${outlined ? "rounded-md border-2 border-ink-900" : design.tokens.frame === "soft" ? "rounded-3xl" : ""}`} style={{ background: "var(--brand)", color: "var(--on-brand)" }}>
+        <h1 className={`${headingFont()} text-4xl font-extrabold md:text-5xl`}>{q ? `Results for “${q}”` : `Everything at ${store.name}`}</h1>
+        <p className="mt-2 opacity-80">{count(n)}{q ? <> · <a href={`${prefix}/`} className="underline">Clear search</a></> : " · pay cash when it arrives"}</p>
       </div>
       {toolbar}
       {!products.length ? <Empty q={q} prefix={prefix} narrowed={narrowed} /> : <Grid products={products} store={store} design={design} prefix={prefix} />}
@@ -107,14 +108,14 @@ function Banner({ store, design }: { store: Store; design: Design }) {
   const t = store.theme;
   if (!t.banner_url) return null;
   const text = !!(t.banner_title || t.banner_subtitle || t.banner_cta);
-  const serif = design.tokens.headingFont === "serif";
+  const serif = isSerif(design.tokens.headingFont);
   return (
     <section className={`relative mb-10 overflow-hidden ${FRAME[design.tokens.frame]}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={mediaUrl(t.banner_url)} alt={t.banner_title || store.name} className="aspect-[16/9] w-full object-cover sm:aspect-[3/1]" />
       {text && (
         <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/65 via-black/25 to-transparent p-5 text-white sm:p-10">
-          {t.banner_title && <h2 className={`max-w-2xl text-2xl font-extrabold leading-tight sm:text-5xl ${headingFont(design.tokens)} ${serif ? "font-normal" : ""}`}>{t.banner_title}</h2>}
+          {t.banner_title && <h2 className={`max-w-2xl text-2xl font-extrabold leading-tight sm:text-5xl ${headingFont()} ${serif ? "font-normal" : ""}`}>{t.banner_title}</h2>}
           {t.banner_subtitle && <p className="mt-2 max-w-xl text-sm text-white/90 sm:text-lg">{t.banner_subtitle}</p>}
           {t.banner_cta && <a href="#products" className="mt-4 w-fit rounded-full bg-white px-5 py-2.5 text-sm font-bold shadow-lg transition hover:scale-[1.03]" style={{ color: "var(--brand)" }}>{t.banner_cta}</a>}
         </div>
@@ -123,7 +124,24 @@ function Banner({ store, design }: { store: Store; design: Design }) {
   );
 }
 
-const INTRO = { title: TitleIntro, featured: FeaturedIntro, block: BlockIntro } as const;
+/** Large centred store name and tagline, like a magazine cover. */
+function StatementIntro({ store, products, q, design, prefix, toolbar, narrowed, total }: P) {
+  const n = total ?? products.length;
+  const plain = !q && !narrowed;
+  return (
+    <>
+      <div className={`${plain ? "mb-14 mt-6" : "mb-8"} text-center`}>
+        {plain && <p className="mb-4 text-xs font-semibold uppercase tracking-[0.25em] text-ink-500">Welcome to</p>}
+        <h1 className={`${headingFont()} ${headingWeight(design.tokens)} mx-auto max-w-3xl text-5xl leading-[1.05] md:text-7xl`} style={{ color: "var(--brand-ink)" }}>{q ? `Results for “${q}”` : store.name}</h1>
+        <p className="mt-4 text-sm text-ink-500">{count(n)}{q && <> · <a href={`${prefix}/`} className="font-medium underline">Clear search</a></>}</p>
+      </div>
+      {toolbar}
+      {!products.length ? <Empty q={q} prefix={prefix} narrowed={narrowed} /> : <Grid products={products} store={store} design={design} prefix={prefix} />}
+    </>
+  );
+}
+
+const INTRO = { title: TitleIntro, featured: FeaturedIntro, block: BlockIntro, statement: StatementIntro } as const;
 
 export default function Home(props: P) {
   const Intro = INTRO[props.design.sections.intro];

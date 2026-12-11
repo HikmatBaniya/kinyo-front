@@ -5,7 +5,7 @@ import { cartKey, detailText, ordersKey, sf, useCart } from "@/components/storef
 import { usePrefix } from "@/components/storefront/StorePrefix";
 import { PageLoading, Spinner } from "@/components/ui";
 
-const field = "w-full border border-ink-200 bg-white px-3 py-2.5 focus:border-ink-700 focus:outline-none focus:ring-2 focus:ring-marigold-500/40";
+const field = "w-full border border-ink-200 bg-surface px-3 py-2.5 focus:border-ink-700 focus:outline-none focus:ring-2 focus:ring-marigold-500/40";
 
 export default function Checkout() {
   const { cart, clear, refresh } = useCart();
@@ -51,9 +51,9 @@ export default function Checkout() {
         </div>
         <label className="block text-sm"><span className="mb-1.5 block font-medium">Note for the seller <span className="font-normal text-ink-500">(optional)</span></span><textarea rows={3} maxLength={500} className={field} style={{ borderRadius: "var(--r)" }} value={f.notes} onChange={set("notes")} /></label>
         <div className="bg-ink-50 p-4 text-sm" style={{ borderRadius: "var(--r)" }}><p className="font-semibold">Payment: cash on delivery</p><p className="text-ink-600">Nothing is charged now. Pay the delivery person when your order arrives.</p></div>
-        <button disabled={busy} aria-busy={busy} className="flex w-full items-center justify-center gap-2 py-3.5 font-semibold text-white disabled:opacity-70" style={{ background: "var(--brand)", borderRadius: "var(--r)" }}>{busy ? <><Spinner />Placing your order…</> : `Place order · ${formatPrice(cart.total)}`}</button>
+        <button disabled={busy} aria-busy={busy} className="flex w-full items-center justify-center gap-2 py-3.5 font-semibold disabled:opacity-70" style={{ background: "var(--brand)", color: "var(--on-brand)", borderRadius: "var(--btn-r)" }}>{busy ? <><Spinner />Placing your order…</> : `Place order · ${formatPrice(cart.total)}`}</button>
       </form>
-      <aside className="h-fit border border-ink-200 bg-white p-6" style={{ borderRadius: "var(--r)" }}>
+      <aside className="h-fit border border-ink-200 bg-surface p-6" style={{ borderRadius: "var(--r)" }}>
         <h2 className="text-lg font-semibold">Your order</h2>
         <ul className="mt-4 space-y-2 text-sm">
           {cart.lines.map((l) => <li key={l.variant_id} className="flex justify-between gap-3"><span>{l.quantity} × {l.product_title}{l.variant_title !== "Default" ? ` (${l.variant_title})` : ""}</span><span className="tnum">{formatPrice(l.line_total)}</span></li>)}
