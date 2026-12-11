@@ -1,11 +1,11 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useStoreId } from "@/components/StoreShell";
 import { Button, Card, ErrorText, PageHeader, Skel, Spinner } from "@/components/ui";
-import { DEFAULT_FILTERS, FilterSettings, HeaderDisplay, MyStore, Template, mediaUrl } from "@/lib/api";
+import { DEFAULT_FILTERS, FilterSettings, HeaderDisplay, MyStore, ProductPage, Template, mediaUrl } from "@/lib/api";
 import { call, uploadImage, useBusy, useLoad } from "@/lib/client";
-import { storefrontLabel } from "@/lib/routes";
+import { storefrontLabel, storefrontUrl } from "@/lib/routes";
 import { Design, GROUPS, Group, IMAGE, TEMPLATES, TEMPLATE_IDS, designVars, headingWeight, resolveDesign } from "@/lib/design";
 import { allFontClasses } from "@/lib/fonts";
 
@@ -34,6 +34,11 @@ export default function Brand() {
   const [uploading, setUploading] = useState<"logo" | "banner" | null>(null);
   const [busy, run] = useBusy();
   const [browsing, setBrowsing] = useState(false);
+  const [prevTemplate, setPrevTemplate] = useState<Template | null>(null);
+  const switchTemplate = (id: Template) => { if (f && id !== f.template) { setPrevTemplate(f.template); set("template", id); } };
+  // The store's own product photos, so template sketches show this shop rather than stock squares.
+  const { data: products } = useLoad(() => call<ProductPage>("/store/products/page?status=published&limit=8", { storeId: id }));
+  const photos = useMemo(() => (products?.items ?? []).map((p) => p.images[0]).filter(Boolean).map(mediaUrl), [products]);
 
   useEffect(() => { if (store) { const v = fromStore(store); setF(v); setSaved(v); } }, [store]);
   const dirty = useMemo(() => !!f && !!saved && JSON.stringify(f) !== JSON.stringify(saved), [f, saved]);
@@ -75,7 +80,7 @@ export default function Brand() {
   }
 
   return (
-    <>
+    <Photos.Provider value={photos}>
       <PageHeader title="Brand and theme" sub="How your storefront looks to customers.">
         {canEdit && <Button variant="accent" busy={busy} disabled={!dirty} onClick={save}>{busy ? "Saving…" : dirty ? "Save changes" : "Saved"}</Button>}
       </PageHeader>
@@ -159,16 +164,19 @@ export default function Brand() {
           <Section title="Template" sub="Changes the whole look of your storefront: fonts, colours, layout. Products stay the same.">
             <div role="radiogroup" aria-label="Template" className={`grid grid-cols-2 gap-3 sm:grid-cols-4 ${allFontClasses}`}>
               {shortlist(f.template).map((id) => (
-                <TemplateCard key={id} id={id} on={f.template === id} color={f.primary} onPick={() => set("template", id)} />
+                <TemplateCard key={id} id={id} on={f.template === id} color={f.primary} onPick={() => switchTemplate(id)} />
               ))}
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-ink-50 px-4 py-3">
-              <p className="text-sm text-ink-600">Using <b className="text-ink-900">{TEMPLATES[f.template].name}</b> · {TEMPLATE_IDS.length} templates for fashion, food, crafts, tech, beauty and more.</p>
+              {prevTemplate
+                ? <p className="text-sm text-ink-600">Switched to <b className="text-ink-900">{TEMPLATES[f.template].name}</b>. Your products, logo and banner are unchanged.{" "}
+                    <button type="button" className="font-semibold text-ink-900 underline" onClick={() => { set("template", prevTemplate); setPrevTemplate(null); }}>Undo, back to {TEMPLATES[prevTemplate].name}</button></p>
+                : <p className="text-sm text-ink-600">Using <b className="text-ink-900">{TEMPLATES[f.template].name}</b> · {TEMPLATE_IDS.length} templates for fashion, food, crafts, tech, beauty and more.</p>}
               <Button type="button" variant="ghost" onClick={() => setBrowsing(true)}>Browse all templates</Button>
             </div>
             {browsing && store && (
               <TemplateBrowser name={store.name} slug={store.slug} f={f} onClose={() => setBrowsing(false)}
-                onApply={(id) => { set("template", id); setBrowsing(false); }} />
+                onApply={(id) => { switchTemplate(id); setBrowsing(false); }} />
             )}
           </Section>
 
@@ -235,7 +243,7 @@ export default function Brand() {
           </div>
         </div>
       )}
-    </>
+    </Photos.Provider>
   );
 }
 
@@ -312,12 +320,13 @@ function TemplateCard({ id, on, color, onPick, onOpen }: { id: Template; on: boo
 function TemplateBrowser({ name, slug, f, onClose, onApply }: { name: string; slug: string; f: Form; onClose: () => void; onApply: (id: Template) => void }) {
   const [pick, setPick] = useState<Template>(f.template);
   const [group, setGroup] = useState<Group | "all">("all");
+  const [full, setFull] = useState(false);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") { if (full) setFull(false); else onClose(); } };
     window.addEventListener("keydown", k);
     const o = document.body.style.overflow; document.body.style.overflow = "hidden";
     return () => { window.removeEventListener("keydown", k); document.body.style.overflow = o; };
-  }, [onClose]);
+  }, [onClose, full]);
   const ids = TEMPLATE_IDS.filter((id) => group === "all" || TEMPLATES[id].group === group);
   const chip = (on: boolean) => `shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition ${on ? "bg-ink-900 text-white" : "bg-ink-50 text-ink-600 hover:bg-ink-100"}`;
   return createPortal(
@@ -344,29 +353,77 @@ function TemplateBrowser({ name, slug, f, onClose, onApply }: { name: string; sl
           <p className="min-w-0 truncate text-sm"><b>{TEMPLATES[pick].name}</b> <span className="text-ink-500">· {TEMPLATES[pick].blurb}</span></p>
           <div className="flex shrink-0 gap-2">
             <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+            <Button type="button" variant="ghost" onClick={() => setFull(true)}>Full preview</Button>
             <Button type="button" onClick={() => onApply(pick)} disabled={pick === f.template}>{pick === f.template ? "Current template" : "Use this template"}</Button>
           </div>
         </div>
       </div>
+      {full && <FullPreview slug={slug} template={pick} color={f.primary} onBack={() => setFull(false)} onApply={() => onApply(pick)} current={pick === f.template} />}
     </div>,
     document.body,
+  );
+}
+
+/**
+ * The real storefront with the template on top, before applying it: desktop or phone width.
+ * Uses the saved logo, banner and products; only the look (and the colour being edited) changes.
+ */
+function FullPreview({ slug, template, color, current, onBack, onApply }: { slug: string; template: Template; color: string; current: boolean; onBack: () => void; onApply: () => void }) {
+  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const [loading, setLoading] = useState(true);
+  const src = useMemo(() => {
+    const u = new URL(storefrontUrl(slug));
+    u.searchParams.set("kinyo_preview", template);
+    if (/^#[0-9a-fA-F]{6}$/.test(color)) u.searchParams.set("kinyo_color", color);
+    return u.toString();
+  }, [slug, template, color]);
+  useEffect(() => setLoading(true), [src]);
+  const seg = (on: boolean) => `rounded-full px-3 py-1.5 text-xs font-semibold transition ${on ? "bg-white text-ink-900 shadow" : "text-ink-300 hover:text-white"}`;
+  return (
+    <div className="dialog-fade fixed inset-0 z-[110] flex flex-col bg-ink-950" role="dialog" aria-modal="true" aria-label={`Preview of ${TEMPLATES[template].name}`}>
+      <div className="flex shrink-0 items-center gap-3 px-4 py-3 text-white">
+        <button type="button" onClick={onBack} className="rounded-full px-3 py-1.5 text-sm font-semibold text-ink-200 hover:bg-white/10">← Back</button>
+        <p className="min-w-0 flex-1 truncate text-sm"><b>{TEMPLATES[template].name}</b> <span className="text-ink-300">· preview, nothing is saved</span></p>
+        <div className="flex rounded-full bg-white/10 p-1" role="group" aria-label="Device">
+          <button type="button" aria-pressed={device === "desktop"} className={seg(device === "desktop")} onClick={() => setDevice("desktop")}>Desktop</button>
+          <button type="button" aria-pressed={device === "mobile"} className={seg(device === "mobile")} onClick={() => setDevice("mobile")}>Mobile</button>
+        </div>
+        <Button type="button" onClick={onApply} disabled={current}>{current ? "Current template" : "Use this template"}</Button>
+      </div>
+      <div className="relative flex min-h-0 flex-1 justify-center overflow-hidden px-4 pb-4">
+        {loading && <div className="absolute inset-0 grid place-items-center text-ink-300"><Spinner className="h-6 w-6" /></div>}
+        <iframe key={src} src={src} title={`${TEMPLATES[template].name} preview`} onLoad={() => setLoading(false)}
+          className={`h-full rounded-xl bg-white transition-[width,opacity] duration-300 ${loading ? "opacity-0" : ""} ${device === "mobile" ? "w-[390px] max-w-full rounded-[28px] ring-8 ring-ink-800" : "w-full"}`} />
+      </div>
+    </div>
   );
 }
 
 const COLS = { comfortable: "grid-cols-3", airy: "grid-cols-2", dense: "grid-cols-4", large: "grid-cols-2" } as const;
 
 /** One product tile drawn the way the design's card variant draws it. */
-function Tile({ d, tint, small }: { d: Design; tint: string; small?: boolean }) {
+function Tile({ d, i, small }: { d: Design; i: number; small?: boolean }) {
+  const fill = useFill(i);
   const shape = IMAGE[d.tokens.image];
   const r = { borderRadius: `calc(var(--r) * ${small ? 0.35 : 0.5})` };
   const line = <div className={`${small ? "mt-1 h-1" : "mt-1.5 h-1.5"} w-3/4 rounded bg-ink-200`} />;
   switch (d.sections.card) {
-    case "bold": return <div className="overflow-hidden rounded-sm border-2 border-ink-900 bg-surface"><div className={shape} style={{ background: tint }} /><div className="h-1.5" style={{ background: "var(--accent)" }} /></div>;
-    case "framed": return <div className={`border border-ink-200 bg-surface ${small ? "p-0.5" : "p-1"}`} style={r}><div className={shape} style={{ ...r, background: tint }} />{line}</div>;
-    case "overlay": return <div className={`relative overflow-hidden ${shape}`} style={{ ...r, background: tint }}><div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/60 to-transparent" /></div>;
-    case "editorial": return <div><div className={shape} style={{ background: tint }} /><div className={`mx-auto ${small ? "mt-1 h-1" : "mt-1.5 h-1.5"} w-1/2 rounded bg-ink-200`} /></div>;
-    default: return <div><div className={shape} style={{ ...r, background: tint }} />{line}</div>;
+    case "bold": return <div className="overflow-hidden rounded-sm border-2 border-ink-900 bg-surface"><div className={shape} style={fill} /><div className="h-1.5" style={{ background: "var(--accent)" }} /></div>;
+    case "framed": return <div className={`border border-ink-200 bg-surface ${small ? "p-0.5" : "p-1"}`} style={r}><div className={shape} style={{ ...r, ...fill }} />{line}</div>;
+    case "overlay": return <div className={`relative overflow-hidden ${shape}`} style={{ ...r, ...fill }}><div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/60 to-transparent" /></div>;
+    case "editorial": return <div><div className={shape} style={fill} /><div className={`mx-auto ${small ? "mt-1 h-1" : "mt-1.5 h-1.5"} w-1/2 rounded bg-ink-200`} /></div>;
+    default: return <div><div className={shape} style={{ ...r, ...fill }} />{line}</div>;
   }
+}
+
+/** Product photos for the sketches (empty: plain colour tiles). */
+const Photos = createContext<string[]>([]);
+/** Tile background: the n-th product photo, or a soft tint. */
+function useFill(i: number) {
+  const photos = useContext(Photos);
+  const tint = TINTS[i % TINTS.length];
+  const photo = photos.length ? photos[i % photos.length] : null;
+  return photo ? { background: `${tint} url("${photo}") center / cover no-repeat` } : { background: tint };
 }
 
 const TINTS = ["#fde3ee", "#fff1cc", "#dcf3e7", "#e0ecff", "#f3e8ff", "#ffe4d6", "#e6f6f4", "#fdecc8"];
@@ -386,7 +443,7 @@ function Mini({ design: d, color }: { design: Design; color: string }) {
         {d.sections.intro === "block" && <div className="mb-1.5 h-4" style={{ background: "var(--brand)", borderRadius: "calc(var(--r) * 0.3)" }} />}
         {d.sections.intro === "statement" && <div className="mb-1.5 flex justify-center"><span className={`font-display text-[13px] leading-none ${headingWeight(d.tokens)}`} style={{ color: "var(--brand-ink)" }}>Store</span></div>}
         {d.sections.intro === "featured" && <div className="mb-1.5 grid grid-cols-[1.3fr_1fr] gap-1.5"><div className="h-7" style={{ background: TINTS[5] }} /><div className="flex flex-col justify-center gap-1"><div className="h-1.5 rounded bg-ink-300" /><div className="h-1 w-2/3 rounded bg-ink-200" /></div></div>}
-        <div className={`grid gap-1.5 ${COLS[d.sections.grid]}`}>{Array.from({ length: n }, (_, i) => <Tile key={i} d={d} tint={TINTS[i]} small />)}</div>
+        <div className={`grid gap-1.5 ${COLS[d.sections.grid]}`}>{Array.from({ length: n }, (_, i) => <Tile key={i} d={d} i={i} small />)}</div>
       </div>
     </div>
   );
@@ -443,7 +500,7 @@ function Preview({ name, slug, f }: { name: string; slug: string; f: Form }) {
               {f.filters.sort && <span className={`${chip} ml-auto border-ink-200 px-2 py-0.5 text-[9px] font-semibold`}>Sort ▾</span>}
             </div>
           )}
-          <div className={`grid gap-2 ${COLS[d.sections.grid]}`}>{Array.from({ length: n }, (_, i) => <Tile key={i} d={d} tint={TINTS[i % TINTS.length]} />)}</div>
+          <div className={`grid gap-2 ${COLS[d.sections.grid]}`}>{Array.from({ length: n }, (_, i) => <Tile key={i} d={d} i={i} />)}</div>
         </div>
         {d.sections.footer === "brand" && <div className="h-6" style={{ background: "var(--brand)" }} />}
       </div>

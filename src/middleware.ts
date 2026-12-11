@@ -43,6 +43,13 @@ function rewrite(req: NextRequest, to: string, ctx: { host: string; slug?: strin
   headers.set("x-store-host", ctx.host);
   headers.delete("x-store-slug"); // never trust a client-sent value
   if (ctx.slug) headers.set("x-store-slug", ctx.slug);
+  // Dashboard "preview before applying": ?kinyo_preview=<template>&kinyo_color=<hex>. Changes the look only; nothing is saved.
+  headers.delete("x-preview");
+  const tpl = req.nextUrl.searchParams.get("kinyo_preview");
+  if (tpl && /^[a-z]{2,20}$/.test(tpl)) {
+    const color = req.nextUrl.searchParams.get("kinyo_color") ?? "";
+    headers.set("x-preview", JSON.stringify({ template: tpl, color: /^#[0-9a-fA-F]{6}$/.test(color) ? color : null }));
+  }
   return NextResponse.rewrite(url, { request: { headers } });
 }
 

@@ -3,10 +3,11 @@ import CartProvider from "@/components/storefront/CartProvider";
 import Header from "@/components/storefront/Header";
 import { StorePrefixProvider } from "@/components/storefront/StorePrefix";
 import Tracker from "@/components/storefront/Tracker";
-import { getStoreCtx } from "@/lib/server";
+import { getPreview, getStoreCtx } from "@/lib/server";
+import PreviewMode from "@/components/storefront/PreviewMode";
 import { marketingUrl } from "@/lib/routes";
 import { Store, mediaUrl, storefront } from "@/lib/api";
-import { Design, designVars, headingWeight, resolveDesign } from "@/lib/design";
+import { Design, designVars, headingWeight, isTemplate, resolveDesign } from "@/lib/design";
 import { designFontClasses } from "@/lib/fonts";
 
 export const dynamic = "force-dynamic";
@@ -34,15 +35,21 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getStoreCtx();
-  const store = await storefront<Store>("/store", ctx);
-  if (!store) return <>{children}</>;
+  const live = await storefront<Store>("/store", ctx);
+  if (!live) return <>{children}</>;
+  // Template preview: the saved store with another template (and colour) on top. The owner's design overrides belong to the saved template, so they are dropped.
+  const preview = await getPreview();
+  const previewing = !!preview && isTemplate(preview.template);
+  const store: Store = previewing
+    ? { ...live, theme: { ...live.theme, template: preview.template as Store["theme"]["template"], design: {}, primary: preview.color ?? live.theme.primary } }
+    : live;
   const brand = store.theme.primary ?? "#14183a";
   const design = resolveDesign(store.theme);
   const t = design.tokens;
   return (
     <StorePrefixProvider value={ctx.prefix}>
     <CartProvider>
-      <Tracker />
+      {previewing ? <PreviewMode template={preview.template} color={preview.color} /> : <Tracker />}
       <div style={designVars(design, brand)} className={`sf flex min-h-screen flex-col ${designFontClasses(design)}`}>
         {store.theme.tagline && <p className="px-4 py-2 text-center text-sm font-medium" style={t.announce === "dark" ? { background: "#0f1230", color: "#fff" } : { background: "var(--brand)", color: "var(--on-brand)" }}>{store.theme.tagline}</p>}
         <Header store={store} design={design} />
