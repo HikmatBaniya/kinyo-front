@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useStoreId } from "@/components/StoreShell";
 import { Button, Card, ErrorText, PageHeader, Skel, Spinner } from "@/components/ui";
-import { MyStore, Template, mediaUrl } from "@/lib/api";
+import { DEFAULT_FILTERS, FilterSettings, MyStore, Template, mediaUrl } from "@/lib/api";
 import { call, uploadImage, useBusy, useLoad } from "@/lib/client";
 import { storefrontLabel } from "@/lib/routes";
 
@@ -16,10 +16,12 @@ const templates: { key: Template; name: string; blurb: string }[] = [
 type Form = {
   logo: string | null; template: Template; primary: string; tagline: string;
   banner: string | null; title: string; subtitle: string; cta: string;
+  filters: FilterSettings;
 };
 const fromStore = (s: MyStore): Form => ({
   logo: s.logo_url, template: s.theme.template ?? "market", primary: s.theme.primary ?? "#14183a", tagline: s.theme.tagline ?? "",
   banner: s.theme.banner_url ?? null, title: s.theme.banner_title ?? "", subtitle: s.theme.banner_subtitle ?? "", cta: s.theme.banner_cta ?? "",
+  filters: { ...DEFAULT_FILTERS, ...s.theme.filters },
 });
 
 export default function Brand() {
@@ -52,7 +54,7 @@ export default function Brand() {
         await call("/store/settings", { method: "PATCH", storeId: id, body: {
           logo_url: f.logo,
           theme: { template: f.template, primary: f.primary, tagline: f.tagline.trim(), banner_url: f.banner,
-                   banner_title: f.title.trim(), banner_subtitle: f.subtitle.trim(), banner_cta: f.cta.trim() },
+                   banner_title: f.title.trim(), banner_subtitle: f.subtitle.trim(), banner_cta: f.cta.trim(), filters: f.filters },
         } });
         setSaved(f); setMsg("Saved. Your storefront is updated."); reload();
       } catch (e) { setErr((e as Error).message); }
@@ -148,6 +150,34 @@ export default function Brand() {
             </div>
           </Section>
 
+          {/* ---------- shop filters ---------- */}
+          <Section title="Shop filters" sub="Let customers narrow down and sort your products. Best when you have more than a handful." badge={f.filters.enabled ? "On" : "Off"}>
+            <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl bg-ink-50 px-4 py-3">
+              <span>
+                <span className="block text-sm font-semibold">Show filters on my store</span>
+                <span className="block text-xs text-ink-500">Off keeps a clean product grid, ideal for small or limited collections.</span>
+              </span>
+              <Toggle on={f.filters.enabled} onChange={(v) => set("filters", { ...f.filters, enabled: v })} label="Show filters on my store" />
+            </label>
+            {f.filters.enabled && (
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {([
+                  ["category", "Category", "From your collections"],
+                  ["price", "Price range", "Minimum and maximum price"],
+                  ["stock", "In stock only", "Hide sold-out products"],
+                  ["sale", "On sale", "Products with a compare-at price"],
+                  ["sort", "Sort", "Featured, newest, price"],
+                ] as const).map(([k, label, hint]) => (
+                  <label key={k} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition ${f.filters[k] ? "border-ink-900 bg-white" : "border-ink-200 hover:border-ink-300"}`}>
+                    <input type="checkbox" checked={f.filters[k]} onChange={(e) => set("filters", { ...f.filters, [k]: e.target.checked })} className="mt-0.5 h-4 w-4 accent-ink-900" />
+                    <span><span className="block text-sm font-semibold">{label}</span><span className="block text-xs text-ink-500">{hint}</span></span>
+                  </label>
+                ))}
+                <p className="text-xs text-ink-500 sm:col-span-2">A filter only shows when it&apos;s useful: no categories means no category filter, no sale items means no sale filter.</p>
+              </div>
+            )}
+          </Section>
+
           {/* ---------- colour + announcement ---------- */}
           <Section title="Colour and announcement">
             <fieldset>
@@ -188,6 +218,15 @@ export default function Brand() {
 }
 
 /* ------------------------------------------------------------------ pieces */
+function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={(e) => { e.preventDefault(); onChange(!on); }}
+      className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? "bg-leaf-600" : "bg-ink-300"}`}>
+      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "left-[22px]" : "left-0.5"}`} />
+    </button>
+  );
+}
+
 function Section({ title, sub, badge, children }: { title: string; sub?: string; badge?: string; children: React.ReactNode }) {
   return (
     <Card className="dash-in sm:p-6">
@@ -267,6 +306,15 @@ function Preview({ name, slug, f }: { name: string; slug: string; f: Form }) {
       )}
       <div className="p-3">
         <p className="mb-2 text-xs font-bold" style={{ color: f.primary, fontFamily: serif ? "serif" : undefined }}>All products</p>
+        {f.filters.enabled && (
+          <div className="mb-2 flex flex-wrap gap-1">
+            {f.filters.category && <span className="rounded-full border border-ink-200 px-2 py-0.5 text-[9px] font-semibold">Category ▾</span>}
+            {f.filters.price && <span className="rounded-full border border-ink-200 px-2 py-0.5 text-[9px] font-semibold">Price ▾</span>}
+            {f.filters.stock && <span className="rounded-full border border-ink-200 px-2 py-0.5 text-[9px] font-semibold">In stock</span>}
+            {f.filters.sale && <span className="rounded-full border border-ink-200 px-2 py-0.5 text-[9px] font-semibold">On sale</span>}
+            {f.filters.sort && <span className="ml-auto rounded-full border border-ink-200 px-2 py-0.5 text-[9px] font-semibold">Sort ▾</span>}
+          </div>
+        )}
         <div className={`grid gap-2 ${cols}`}>
           {Array.from({ length: n }, (_, i) => (
             <div key={i}>

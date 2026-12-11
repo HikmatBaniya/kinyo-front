@@ -1,23 +1,28 @@
 import { Product, Store, Template, formatPrice, mediaUrl } from "@/lib/api";
 import ProductCard from "./Cards";
 
-type P = { store: Store; products: Product[]; q?: string; template: Template; prefix: string };
+type P = {
+  store: Store; products: Product[]; q?: string; template: Template; prefix: string;
+  toolbar?: React.ReactNode; narrowed?: boolean; total?: number; // filters: bar to show, whether any is applied, matching count
+};
 
-const Empty = ({ q, prefix }: { q?: string; prefix: string }) => (
+const Empty = ({ q, prefix, narrowed }: { q?: string; prefix: string; narrowed?: boolean }) => (
   <div className="py-24 text-center">
-    <p className="font-display text-xl font-semibold">{q ? "Nothing matches that search" : "Products are coming soon"}</p>
-    {q && <a href={`${prefix}/`} className="mt-2 inline-block text-sm font-medium underline">Show all products</a>}
+    <p className="font-display text-xl font-semibold">{q ? "Nothing matches that search" : narrowed ? "Nothing matches these filters" : "Products are coming soon"}</p>
+    {(q || narrowed) && <a href={`${prefix}/`} className="mt-2 inline-block text-sm font-medium underline">Show all products</a>}
   </div>
 );
 
-function Market({ store, products, q, template, prefix }: P) {
+function Market({ store, products, q, template, prefix, toolbar, narrowed, total }: P) {
+  const n = total ?? products.length;
   return (
     <>
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-2">
+      <div className={`${toolbar ? "mb-4" : "mb-8"} flex flex-wrap items-end justify-between gap-2`}>
         <h1 className="text-4xl font-bold" style={{ color: "var(--brand)" }}>{q ? `Results for “${q}”` : "All products"}</h1>
-        <p className="text-sm text-ink-500">{products.length} {products.length === 1 ? "item" : "items"}{q && <> · <a href={`${prefix}/`} className="font-medium underline">Clear search</a></>}</p>
+        <p className="text-sm text-ink-500">{n} {n === 1 ? "item" : "items"}{q && <> · <a href={`${prefix}/`} className="font-medium underline">Clear search</a></>}</p>
       </div>
-      {!products.length ? <Empty q={q} prefix={prefix} /> : (
+      {toolbar}
+      {!products.length ? <Empty q={q} prefix={prefix} narrowed={narrowed} /> : (
         <ul className="grid grid-cols-2 gap-x-5 gap-y-9 md:grid-cols-3 lg:grid-cols-4">
           {products.map((p) => <li key={p.id}><ProductCard p={p} template={template} currency={store.currency} prefix={prefix} /></li>)}
         </ul>
@@ -26,9 +31,10 @@ function Market({ store, products, q, template, prefix }: P) {
   );
 }
 
-function Boutique({ store, products, q, template, prefix }: P) {
-  const hero = q ? undefined : products[0];
-  const rest = q ? products : products.slice(1);
+function Boutique({ store, products, q, template, prefix, toolbar, narrowed }: P) {
+  const plain = !q && !narrowed;
+  const hero = plain ? products[0] : undefined;
+  const rest = plain ? products.slice(1) : products;
   return (
     <>
       {hero && (
@@ -45,9 +51,10 @@ function Boutique({ store, products, q, template, prefix }: P) {
           </div>
         </a>
       )}
-      <h2 className="mb-8 text-center font-[family-name:var(--font-serif-face)] text-2xl">{q ? `Results for “${q}”` : "The collection"}</h2>
-      {q && <p className="-mt-5 mb-8 text-center text-sm text-ink-500">{products.length} {products.length === 1 ? "item" : "items"} · <a href={`${prefix}/`} className="font-medium underline">Clear search</a></p>}
-      {!rest.length && !hero ? <Empty q={q} prefix={prefix} /> : (
+      <h2 className={`${toolbar ? "mb-5" : "mb-8"} text-center font-[family-name:var(--font-serif-face)] text-2xl`}>{q ? `Results for “${q}”` : "The collection"}</h2>
+      {q && <p className="-mt-3 mb-8 text-center text-sm text-ink-500">{products.length} {products.length === 1 ? "item" : "items"} · <a href={`${prefix}/`} className="font-medium underline">Clear search</a></p>}
+      {toolbar}
+      {!rest.length && !hero ? <Empty q={q} prefix={prefix} narrowed={narrowed} /> : (
         <ul className="grid grid-cols-2 gap-x-8 gap-y-14 md:grid-cols-3">
           {rest.map((p) => <li key={p.id}><ProductCard p={p} template={template} currency={store.currency} prefix={prefix} /></li>)}
         </ul>
@@ -56,14 +63,16 @@ function Boutique({ store, products, q, template, prefix }: P) {
   );
 }
 
-function Bazaar({ store, products, q, template, prefix }: P) {
+function Bazaar({ store, products, q, template, prefix, toolbar, narrowed, total }: P) {
+  const n = total ?? products.length;
   return (
     <>
       <div className="mb-8 rounded-md border-2 border-ink-900 px-6 py-8" style={{ background: "var(--brand)" }}>
         <h1 className="font-display text-4xl font-extrabold text-white md:text-5xl">{q ? `Results for “${q}”` : `Everything at ${store.name}`}</h1>
-        <p className="mt-2 text-white/80">{products.length} {products.length === 1 ? "item" : "items"}{q ? <> · <a href={`${prefix}/`} className="underline">Clear search</a></> : " · pay cash when it arrives"}</p>
+        <p className="mt-2 text-white/80">{n} {n === 1 ? "item" : "items"}{q ? <> · <a href={`${prefix}/`} className="underline">Clear search</a></> : " · pay cash when it arrives"}</p>
       </div>
-      {!products.length ? <Empty q={q} prefix={prefix} /> : (
+      {toolbar}
+      {!products.length ? <Empty q={q} prefix={prefix} narrowed={narrowed} /> : (
         <ul className="grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-5">
           {products.map((p) => <li key={p.id} className="flex"><div className="w-full"><ProductCard p={p} template={template} currency={store.currency} prefix={prefix} /></div></li>)}
         </ul>
@@ -95,5 +104,5 @@ function Banner({ store, template }: { store: Store; template: Template }) {
 
 export default function Home(props: P) {
   const body = props.template === "boutique" ? <Boutique {...props} /> : props.template === "bazaar" ? <Bazaar {...props} /> : <Market {...props} />;
-  return <>{!props.q && <Banner store={props.store} template={props.template} />}<div id="products" className="scroll-mt-24">{body}</div></>;
+  return <>{!props.q && !props.narrowed && <Banner store={props.store} template={props.template} />}<div id="products" className="scroll-mt-24">{body}</div></>;
 }
