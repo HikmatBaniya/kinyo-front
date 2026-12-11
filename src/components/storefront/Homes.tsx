@@ -72,6 +72,28 @@ function Bazaar({ store, products, q, template, prefix }: P) {
   );
 }
 
+/** Optional homepage banner set in Brand and theme. Hidden while searching. */
+function Banner({ store, template }: { store: Store; template: Template }) {
+  const t = store.theme;
+  if (!t.banner_url) return null;
+  const text = !!(t.banner_title || t.banner_subtitle || t.banner_cta);
+  const shape = template === "bazaar" ? "rounded-md border-2 border-ink-900" : template === "boutique" ? "rounded-none" : "rounded-3xl";
+  return (
+    <section className={`relative mb-10 overflow-hidden ${shape}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={mediaUrl(t.banner_url)} alt={t.banner_title || store.name} className="aspect-[16/9] w-full object-cover sm:aspect-[3/1]" />
+      {text && (
+        <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/65 via-black/25 to-transparent p-5 text-white sm:p-10">
+          {t.banner_title && <h2 className={`max-w-2xl text-2xl font-extrabold leading-tight sm:text-5xl ${template === "boutique" ? "font-[family-name:var(--font-serif-face)] font-normal" : "font-display"}`}>{t.banner_title}</h2>}
+          {t.banner_subtitle && <p className="mt-2 max-w-xl text-sm text-white/90 sm:text-lg">{t.banner_subtitle}</p>}
+          {t.banner_cta && <a href="#products" className="mt-4 w-fit rounded-full bg-white px-5 py-2.5 text-sm font-bold shadow-lg transition hover:scale-[1.03]" style={{ color: "var(--brand)" }}>{t.banner_cta}</a>}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function Home(props: P) {
-  return props.template === "boutique" ? <Boutique {...props} /> : props.template === "bazaar" ? <Bazaar {...props} /> : <Market {...props} />;
+  const body = props.template === "boutique" ? <Boutique {...props} /> : props.template === "bazaar" ? <Bazaar {...props} /> : <Market {...props} />;
+  return <>{!props.q && <Banner store={props.store} template={props.template} />}<div id="products" className="scroll-mt-24">{body}</div></>;
 }
