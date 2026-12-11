@@ -3,7 +3,8 @@ import { getStoreCtx } from "@/lib/server";
 import Home from "@/components/storefront/Homes";
 import FilterBar from "@/components/storefront/FilterBar";
 import { visibleFilters } from "@/lib/filters";
-import { DEFAULT_FILTERS, Facets, Product, Store, Template, storefront } from "@/lib/api";
+import { DEFAULT_FILTERS, Facets, Product, Store, storefront } from "@/lib/api";
+import { resolveDesign } from "@/lib/design";
 
 type Search = { q?: string; category?: string; min?: string; max?: string; stock?: string; sale?: string; sort?: string };
 const SORTS = ["featured", "newest", "price_asc", "price_desc"];
@@ -36,10 +37,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   ]);
   if (!products) return <p className="py-24 text-center text-ink-500">Store not found.</p>;
 
-  const template = (store.theme.template ?? "market") as Template;
+  const design = resolveDesign(store.theme);
   const narrowed = settings.enabled && /(?:^|&)(collection|min_price|max_price|in_stock|on_sale)=/.test(filterQs);
   const show = facets && Object.values(visibleFilters(settings, facets)).some(Boolean);
-  const toolbar = show ? <Suspense><FilterBar settings={settings} facets={facets} currency={store.currency} template={template} /></Suspense> : undefined;
+  const toolbar = show ? <Suspense><FilterBar settings={settings} facets={facets} currency={store.currency} shape={design.tokens.controls} /></Suspense> : undefined;
 
-  return <Home store={store} products={products} q={sp.q} template={template} prefix={ctx.prefix} toolbar={toolbar} narrowed={narrowed} total={facets?.total} />;
+  return <Home store={store} products={products} q={sp.q} design={design} prefix={ctx.prefix} toolbar={toolbar} narrowed={narrowed} total={facets?.total} />;
 }

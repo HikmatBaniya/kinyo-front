@@ -1,13 +1,14 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Facets, FilterSettings, Template } from "@/lib/api";
+import { Facets, FilterSettings } from "@/lib/api";
+import { Controls } from "@/lib/design";
 import { visibleFilters } from "@/lib/filters";
 
 const SORT_LABEL: Record<string, string> = { featured: "Featured", newest: "Newest", price_asc: "Price: low to high", price_desc: "Price: high to low" };
 
 /** Storefront filters. All state lives in the URL, so filtered pages survive refresh and can be shared. */
-export default function FilterBar({ settings, facets, currency, template }: { settings: FilterSettings; facets: Facets; currency: string; template: Template }) {
+export default function FilterBar({ settings, facets, currency, shape }: { settings: FilterSettings; facets: Facets; currency: string; shape: Controls }) {
   const router = useRouter();
   const path = usePathname();
   const params = useSearchParams();
@@ -33,7 +34,7 @@ export default function FilterBar({ settings, facets, currency, template }: { se
   const clearAll = () => update({ category: null, min: null, max: null, stock: null, sale: null });
 
   if (!Object.values(show).some(Boolean)) return null;
-  const pill = (on: boolean) => `inline-flex h-9 items-center gap-1.5 whitespace-nowrap border px-3.5 text-sm font-semibold transition ${template === "bazaar" ? "rounded-md border-2" : "rounded-full"} ${on ? "border-[var(--brand)] bg-[var(--brand)] text-white" : "border-ink-200 bg-white text-ink-800 hover:border-ink-400"}`;
+  const pill = (on: boolean) => `inline-flex h-9 items-center gap-1.5 whitespace-nowrap border px-3.5 text-sm font-semibold transition ${shape === "boxed" ? "rounded-md border-2" : "rounded-full"} ${on ? "border-[var(--brand)] bg-[var(--brand)] text-white" : "border-ink-200 bg-white text-ink-800 hover:border-ink-400"}`;
   const cat = facets.collections.find((c) => c.slug === cur.category);
 
   const controls = (stacked: boolean) => (

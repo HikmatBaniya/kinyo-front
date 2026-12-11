@@ -1,5 +1,6 @@
 import { Placeholder } from "@/components/ui";
-import { Product, Template, formatPrice, mediaUrl } from "@/lib/api";
+import { Product, formatPrice, mediaUrl } from "@/lib/api";
+import { Design, headingFont } from "@/lib/design";
 import QuickAdd from "./QuickAdd";
 
 export function summary(p: Product) {
@@ -11,24 +12,26 @@ export function summary(p: Product) {
   };
 }
 
-export default function ProductCard({ p, template, currency, prefix = "" }: { p: Product; template: Template; currency: string; prefix?: string }) {
+export default function ProductCard({ p, design, currency, prefix = "" }: { p: Product; design: Design; currency: string; prefix?: string }) {
   const s = summary(p);
+  const variant = design.sections.card;
+  const font = headingFont(design.tokens);
   const price = `${s.from ? "From " : ""}${formatPrice(s.min, currency)}`;
   const img = p.images[0] ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={mediaUrl(p.images[0])} alt={p.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
   ) : <Placeholder text={p.title} />;
 
-  if (template === "boutique")
+  if (variant === "editorial")
     return (
       <a href={`${prefix}/products/${p.slug}`} className="group block text-center">
         <div className="relative aspect-[3/4] overflow-hidden bg-ink-100">{img}{s.soldOut && <span className="absolute inset-x-0 bottom-0 bg-white/90 py-1.5 text-xs font-medium">Sold out</span>}</div>
-        <h2 className="mt-4 font-[family-name:var(--font-serif-face)] text-lg">{p.title}</h2>
+        <h2 className={`mt-4 ${font} text-lg`}>{p.title}</h2>
         <p className="tnum text-sm text-ink-500">{price}</p>
       </a>
     );
 
-  if (template === "bazaar")
+  if (variant === "bold")
     return (
       <div className="group flex flex-col overflow-hidden rounded-md border-2 border-ink-900 bg-white">
         <a href={`${prefix}/products/${p.slug}`} className="relative block aspect-square overflow-hidden bg-ink-100">{img}
@@ -36,7 +39,7 @@ export default function ProductCard({ p, template, currency, prefix = "" }: { p:
           {s.soldOut && <span className="absolute right-2 top-2 rounded bg-ink-900 px-2 py-0.5 text-xs font-bold text-white">SOLD OUT</span>}
         </a>
         <div className="flex flex-1 flex-col justify-between gap-2 p-3">
-          <h2 className="line-clamp-2 font-display font-bold leading-snug">{p.title}</h2>
+          <h2 className={`line-clamp-2 ${font} font-bold leading-snug`}>{p.title}</h2>
           {p.variants.length === 1 && !s.soldOut ? <QuickAdd variantId={p.variants[0].id} /> : <a href={`${prefix}/products/${p.slug}`} className="rounded-md border-2 border-ink-900 py-1.5 text-center text-sm font-bold hover:bg-ink-100">{s.soldOut ? "Details" : "Choose option"}</a>}
         </div>
       </div>
@@ -45,7 +48,7 @@ export default function ProductCard({ p, template, currency, prefix = "" }: { p:
   return (
     <a href={`${prefix}/products/${p.slug}`} className="group block">
       <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-ink-100">{img}{s.soldOut && <span className="absolute left-3 top-3 rounded-full bg-ink-900 px-3 py-1 text-xs font-semibold text-white">Sold out</span>}</div>
-      <h2 className="mt-3 font-semibold leading-snug">{p.title}</h2>
+      <h2 className={`mt-3 ${font} font-semibold leading-snug`}>{p.title}</h2>
       <p className="tnum text-sm text-ink-600">{price}</p>
     </a>
   );
