@@ -1,8 +1,20 @@
 export const SERVER_API = process.env.API_URL ?? "http://localhost:8000";
 export const BROWSER_API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-export type Variant = { id: string; sku: string; title: string; price: string; options: Record<string, string>; on_hand: number; reserved: number; track_inventory: boolean };
-export type Product = { id: string; title: string; slug: string; description: string; status: "draft" | "published" | "archived"; images: string[]; variants: Variant[]; collection_ids: string[] };
+export type Variant = {
+  id: string; sku: string; title: string; price: string;
+  /** Regular price while on sale (`price` is then the sale price). */
+  compare_at_price: string | null; cost_price: string | null;
+  options: Record<string, string>; on_hand: number; reserved: number; track_inventory: boolean;
+};
+export type ProductStatus = "draft" | "published" | "archived";
+export type Product = {
+  id: string; title: string; slug: string; short_description: string; description: string; brand: string; tags: string[];
+  featured: boolean; status: ProductStatus; images: string[]; variants: Variant[]; collection_ids: string[];
+  created_at: string; updated_at: string | null;
+};
+export type ProductPage = { items: Product[]; total: number; counts: Record<ProductStatus | "all", number>; brands: string[]; tags: string[] };
+export type Collection = { id: string; title: string; slug: string };
 export type Template = "market" | "boutique" | "bazaar";
 export type Theme = { template?: Template; primary?: string; tagline?: string };
 export type Store = { id: string; name: string; slug: string; status: "pending" | "active" | "suspended"; currency: string; theme: Theme; logo_url: string | null; shipping_fee: string; free_shipping_over: string | null };
@@ -12,8 +24,10 @@ export type Cart = { token: string; lines: CartLine[]; subtotal: string; shippin
 export type OrderStatus = "pending" | "confirmed" | "out_for_delivery" | "delivered" | "cancelled";
 export type OrderItem = { product_title: string; variant_title: string; sku: string; image: string | null; unit_price: string; quantity: number; line_total: string };
 export type Order = { id: string; number: number; status: OrderStatus; payment_status: "unpaid" | "paid"; customer_name: string; phone: string; email: string | null; address: string; city: string; notes: string; subtotal: string; shipping: string; total: string; created_at: string; items: OrderItem[] };
+export type OrderPage = { items: Order[]; total: number; counts: Record<OrderStatus | "all" | "open", number>; to_collect: string; delivered_value: string; cities: string[] };
 export type Overview = { pending_orders: number; open_orders: number; revenue: string; published: number; drafts: number; low_stock: number };
-export type Member = { user_id: string; email: string; full_name: string; role: string };
+export type Role = "owner" | "manager" | "staff";
+export type Member = { user_id: string; email: string; full_name: string; role: Role; joined_at: string | null };
 export type User = { id: string; email: string; full_name: string; is_platform_admin: boolean };
 
 export class ApiError extends Error {
@@ -21,7 +35,7 @@ export class ApiError extends Error {
 }
 
 export function formatPrice(amount: string | number, currency = "NPR") {
-  return `${currency === "NPR" ? "Rs." : currency} ${Number(amount).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+  return `${currency === "NPR" ? "Rs." : currency} ${Number(amount).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 /** Server-side storefront fetch; the API resolves the tenant from the slug (path mode) or Host (subdomain mode). */
@@ -36,12 +50,29 @@ export async function storefront<T>(path: string, ctx: { host: string; slug: str
 /** Uploaded photos are stored as `/media/...` on the API; external links pass through. */
 export const mediaUrl = (src: string) => (src.startsWith("/media/") ? `${BROWSER_API}${src}` : src);
 
-export type Analytics = {
-  days: number; sales: number; orders: number; visitors: number; avg_order: number; conversion: number | null; collected: number;
-  delta: { sales: number | null; orders: number | null; visitors: number | null };
-  series: { date: string; orders: number; sales: number; visitors: number }[];
+export type AnalyticsPoint = { date: string; orders: number; sales: number; visitors: number };
+export type AnalyticsTotals = { sales: number; orders: number; visitors: number; avg_order: number; conversion: number | null };
+export type Analytics = AnalyticsTotals & {
+  days: number; from: string; to: string; prev_from: string; prev_to: string; bucket: "day" | "week";
+  units: number; collected: number; to_collect: number; previous: AnalyticsTotals;
+  delta: Record<"sales" | "orders" | "visitors" | "avg_order" | "conversion", number | null>;
+  series: AnalyticsPoint[]; series_prev: AnalyticsPoint[];
   status: Record<string, number>;
-  top_products: { title: string; units: number; revenue: number }[];
+  top_products: { title: string; units: number; revenue: number; orders: number; image: string | null }[];
   top_cities: { city: string; orders: number; sales: number }[];
   top_pages: { path: string; visitors: number }[];
+  customers: { new: number; returning: number };
+  funnel: { visitors: number; product_viewers: number; orders: number };
+  heatmap: { dow: number; hour: number; orders: number }[];
 };
+
+export type Customer = {
+  key: string; name: string; phone: string; email: string | null; city: string; address: string;
+  orders: number; live_orders: number; open_orders: number; spent: string; to_collect: string; first_order: string; last_order: string;
+};
+export type CustomerSegment = "repeat" | "new" | "open" | "inactive" | "one_time";
+export type CustomerPage = {
+  items: Customer[]; total: number; counts: Record<CustomerSegment | "all", number>; cities: string[];
+  summary: { customers: number; repeat: number; new_30d: number; repeat_rate: number; avg_spent: string };
+};
+export type CustomerDetail = Customer & { orders_list: Order[]; top_products: { product_title: string; qty: number; spent: string; image: string | null }[]; addresses: string[] };

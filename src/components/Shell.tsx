@@ -1,10 +1,11 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Logo from "./Logo";
-import { PageLoading } from "./ui";
+import CreateStoreDialog, { openCreateStore } from "./CreateStoreDialog";
+import { Skel, SkelTiles } from "./ui";
 import { dash, storefrontUrl } from "@/lib/routes";
-import { MyStore, Overview, mediaUrl } from "@/lib/api";
-import { call, setToken, useLoad, useUser } from "@/lib/client";
+import { MyStore, Order, Overview, Product, formatPrice, mediaUrl } from "@/lib/api";
+import { LAST_STORE, call, setToken, useLoad, useUser } from "@/lib/client";
 
 const I = {
   stores: "M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6",
@@ -12,92 +13,296 @@ const I = {
   chart: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   home: "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10",
   orders: "M6 3h12v18l-3-2-3 2-3-2-3 2V3zM9 8h6M9 12h6",
+  customers: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0",
   team: "M16 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1M9.5 10a3 3 0 100-6 3 3 0 000 6zM21 19v-1a4 4 0 00-3-3.9M16 4.1a3 3 0 010 5.8",
   brush: "M4 20c3 0 5-1 5-4a3 3 0 00-3-3c-2 0-2 3-3 7zM9 14l10-10 2 2-10 10",
   shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z",
   out: "M9 4H5v16h4M16 8l4 4-4 4M20 12H9",
   ext: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
   menu: "M4 7h16M4 12h16M4 17h16",
+  search: "M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-5-5",
+  bell: "M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 003.4 0",
+  chev: "M7 10l5 5 5-5",
+  plus: "M12 5v14M5 12h14",
+  grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
 };
 const Icon = ({ d, s = 18 }: { d: string; s?: number }) => (
   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
 );
 
+/** Closes a popover on outside click or Escape. */
+function usePopover() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const click = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", click);
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("mousedown", click); document.removeEventListener("keydown", key); };
+  }, [open]);
+  return { open, setOpen, ref };
+}
+
+function StoreMark({ store, size = 32 }: { store?: MyStore; size?: number }) {
+  if (store?.logo_url)
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={mediaUrl(store.logo_url)} alt="" className="shrink-0 rounded-lg bg-white object-contain" style={{ width: size, height: size }} />;
+  return <span className="grid shrink-0 place-items-center rounded-lg font-display text-sm font-bold text-white" style={{ width: size, height: size, background: store?.theme.primary && store.theme.primary !== "#14183a" ? store.theme.primary : "#2d3370" }}>{store?.name.slice(0, 1).toUpperCase() ?? "?"}</span>;
+}
+
+/* ---------------- store switcher ---------------- */
+function Switcher({ stores, current }: { stores: MyStore[]; current?: MyStore }) {
+  const { open, setOpen, ref } = usePopover();
+  return (
+    <div ref={ref} className="relative mb-2">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu"
+        className="flex w-full items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 p-2 text-left transition-colors hover:bg-white/10">
+        <StoreMark store={current} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-white">{current?.name ?? "Choose a store"}</span>
+          <span className="block truncate text-[11px] text-ink-400">{current ? `${current.role} · ${current.status}` : `${stores.length} store${stores.length === 1 ? "" : "s"}`}</span>
+        </span>
+        <span className={`text-ink-400 transition-transform ${open ? "rotate-180" : ""}`}><Icon d={I.chev} s={16} /></span>
+      </button>
+      {open && (
+        <div role="menu" className="absolute inset-x-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-ink-200 bg-white p-1.5 text-ink-900 shadow-2xl">
+          <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-400">Your stores</p>
+          {stores.map((s) => (
+            <a key={s.id} role="menuitem" href={dash(`/store/${s.id}`)} className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm hover:bg-ink-50 ${s.id === current?.id ? "bg-ink-50 font-semibold" : ""}`}>
+              <StoreMark store={s} size={26} /><span className="min-w-0 flex-1 truncate">{s.name}</span>
+              {s.id === current?.id && <span className="text-leaf-600">✓</span>}
+            </a>
+          ))}
+          <div className="my-1.5 border-t border-ink-100" />
+          <a role="menuitem" href={dash("/?all")} className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm text-ink-700 hover:bg-ink-50"><Icon d={I.grid} s={16} />All stores</a>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); openCreateStore(); }} className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-semibold text-ink-900 hover:bg-marigold-100"><Icon d={I.plus} s={16} />Create new store</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- global search ---------------- */
+type Hit = { kind: "Product" | "Order" | "Customer"; title: string; sub: string; href: string };
+
+function Search({ storeId }: { storeId: string }) {
+  const { open, setOpen, ref } = usePopover();
+  const input = useRef<HTMLInputElement>(null);
+  const [q, setQ] = useState("");
+  const [src, setSrc] = useState<{ orders: Order[]; products: Product[] } | null>(null);
+  const base = dash(`/store/${storeId}`);
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(t.tagName)) { e.preventDefault(); input.current?.focus(); }
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, []);
+
+  function load() {
+    setOpen(true);
+    if (src) return;
+    Promise.all([call<Order[]>("/store/orders?limit=200", { storeId }).catch(() => []), call<Product[]>("/store/products", { storeId }).catch(() => [])])
+      .then(([orders, products]) => setSrc({ orders, products }));
+  }
+
+  const hits = useMemo<Hit[]>(() => {
+    const t = q.trim().toLowerCase().replace(/^#/, "");
+    if (!t || !src) return [];
+    const out: Hit[] = [];
+    src.products.filter((p) => p.status !== "archived" && (p.title.toLowerCase().includes(t) || p.variants.some((v) => v.sku.toLowerCase().includes(t)))).slice(0, 4)
+      .forEach((p) => out.push({ kind: "Product", title: p.title, sub: `${p.variants.reduce((a, v) => a + v.on_hand, 0)} in stock · ${p.status}`, href: `${base}/products?edit=${p.id}` }));
+    src.orders.filter((o) => String(o.number).includes(t) || o.customer_name.toLowerCase().includes(t) || o.phone.includes(t)).slice(0, 4)
+      .forEach((o) => out.push({ kind: "Order", title: `#${o.number} · ${o.customer_name}`, sub: `${formatPrice(o.total)} · ${o.status.replace(/_/g, " ")}`, href: `${base}/orders?open=${o.id}` }));
+    const seen = new Set<string>();
+    src.orders.filter((o) => o.customer_name.toLowerCase().includes(t) || o.phone.includes(t)).forEach((o) => {
+      if (seen.has(o.phone) || seen.size >= 3) return;
+      seen.add(o.phone);
+      out.push({ kind: "Customer", title: o.customer_name, sub: `${o.phone} · ${o.city}`, href: `${base}/customers?q=${encodeURIComponent(o.phone)}` });
+    });
+    return out;
+  }, [q, src, base]);
+
+  return (
+    <div ref={ref} className="relative w-full max-w-md">
+      <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400"><Icon d={I.search} s={16} /></span>
+      <input ref={input} type="search" value={q} onChange={(e) => setQ(e.target.value)} onFocus={load}
+        onKeyDown={(e) => { if (e.key === "Enter" && hits[0]) window.location.href = hits[0].href; }}
+        placeholder="Search orders, products, customers" aria-label="Search this store"
+        className="w-full rounded-xl border border-ink-200 bg-white py-2 pl-10 pr-10 text-sm shadow-sm placeholder:text-ink-400 focus:border-ink-900 focus:outline-none focus:ring-4 focus:ring-marigold-500/25" />
+      <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-ink-200 bg-ink-50 px-1.5 text-[11px] font-semibold text-ink-400 sm:block">/</kbd>
+      {open && q.trim() && (
+        <div className="absolute inset-x-0 top-full z-50 mt-2 max-h-[70vh] overflow-y-auto rounded-2xl border border-ink-200 bg-white p-1.5 shadow-2xl">
+          {!src ? <p className="px-3 py-6 text-center text-sm text-ink-500">Searching…</p>
+            : !hits.length ? <p className="px-3 py-6 text-center text-sm text-ink-500">Nothing matches “{q}”</p>
+            : hits.map((h, i) => (
+              <a key={i} href={h.href} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-ink-50">
+                <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${h.kind === "Order" ? "bg-marigold-100 text-marigold-600" : h.kind === "Product" ? "bg-leaf-100 text-leaf-600" : "bg-magenta-100 text-magenta-600"}`}>{h.kind}</span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{h.title}</span><span className="block truncate text-xs text-ink-500">{h.sub}</span></span>
+              </a>
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- new-order bell ---------------- */
+function Bell({ storeId, count }: { storeId: string; count: number }) {
+  const { open, setOpen, ref } = usePopover();
+  const [list, setList] = useState<Order[] | null>(null);
+  const base = dash(`/store/${storeId}`);
+  function toggle() {
+    setOpen(!open);
+    if (!list) call<Order[]>("/store/orders?status=pending&limit=6", { storeId }).then(setList).catch(() => setList([]));
+  }
+  return (
+    <div ref={ref} className="relative">
+      <button onClick={toggle} aria-label={`${count} new orders`} aria-expanded={open}
+        className="relative grid h-10 w-10 place-items-center rounded-xl border border-ink-200 bg-white text-ink-700 shadow-sm transition hover:border-ink-300 hover:text-ink-900">
+        <Icon d={I.bell} s={18} />
+        {count > 0 && <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-marigold-500 px-1 text-[11px] font-extrabold text-ink-950 ring-2 ring-ink-50">{count > 9 ? "9+" : count}</span>}
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-2xl">
+          <div className="flex items-center justify-between border-b border-ink-100 px-4 py-3">
+            <p className="font-display font-bold">New orders</p>
+            <span className="rounded-full bg-marigold-100 px-2 py-0.5 text-xs font-bold text-marigold-600">{count} waiting</span>
+          </div>
+          {!list ? <p className="px-4 py-8 text-center text-sm text-ink-500">Loading…</p>
+            : !list.length ? <p className="px-4 py-8 text-center text-sm text-ink-500">You&apos;re all caught up.</p>
+            : <ul className="max-h-80 divide-y divide-ink-100 overflow-y-auto">{list.map((o) => (
+              <li key={o.id}><a href={`${base}/orders?open=${o.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-ink-50">
+                <span className="min-w-0"><span className="block truncate text-sm font-semibold">{o.customer_name} <span className="font-normal text-ink-400">#{o.number}</span></span><span className="block truncate text-xs text-ink-500">{o.city} · {new Date(o.created_at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span></span>
+                <span className="tnum shrink-0 text-sm font-bold">{formatPrice(o.total)}</span>
+              </a></li>
+            ))}</ul>}
+          <a href={`${base}/orders`} className="block border-t border-ink-100 px-4 py-2.5 text-center text-sm font-semibold text-ink-700 hover:bg-ink-50">Open all orders →</a>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- loading skeleton ---------------- */
+function NavSkeleton() {
+  return (
+    <div aria-hidden>
+      <div className="mb-2 flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 p-2"><Skel dark className="h-8 w-8" /><div className="flex-1"><Skel dark className="h-3 w-24" /><Skel dark className="mt-1.5 h-2 w-16" /></div></div>
+      {[5, 2].map((n, g) => (
+        <div key={g}><Skel dark className="mx-3 mb-3 mt-7 h-2 w-12" />
+          {Array.from({ length: n }, (_, i) => <div key={i} className="flex items-center gap-3 px-3 py-2.5"><Skel dark className="h-[18px] w-[18px] !rounded-md" /><Skel dark className="h-3" style={{ width: `${55 + ((i * 17) % 35)}%` }} /></div>)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** What the app looks like before the user has loaded: same frame, shimmering. */
+function ShellSkeleton() {
+  return (
+    <div role="status" aria-label="Loading your dashboard" className="min-h-screen lg:flex lg:h-screen lg:overflow-hidden">
+      <aside className="relative hidden w-[256px] shrink-0 flex-col bg-ink-900 lg:flex">
+        <div className="relative flex h-16 items-center px-5"><Logo light /></div>
+        <div className="relative flex-1 px-3"><NavSkeleton /></div>
+        <div className="relative m-3 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-2.5"><Skel dark className="h-9 w-9 !rounded-full" /><div className="flex-1"><Skel dark className="h-3 w-24" /><Skel dark className="mt-1.5 h-2 w-32" /></div></div>
+      </aside>
+      <div className="relative min-w-0 flex-1">
+        <div className="flex h-16 items-center gap-4 border-b border-ink-200/70 px-5 lg:px-8"><Skel className="h-5 w-24" /><Skel className="mx-auto hidden h-10 w-full max-w-md !rounded-xl md:block" /><Skel className="ml-auto h-10 w-10 !rounded-xl md:ml-0" /></div>
+        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-5 lg:px-8">
+          <Skel className="h-52 !rounded-3xl" />
+          <div className="mt-6"><SkelTiles /></div>
+          <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]"><Skel className="h-72 !rounded-2xl" /><Skel className="h-72 !rounded-2xl" /></div>
+        </div>
+      </div>
+      <span className="sr-only">Loading your dashboard</span>
+    </div>
+  );
+}
+
+/* ---------------- shell ---------------- */
 export default function Shell({ children, storeId, path, title }: { children: React.ReactNode; storeId?: string; path?: string; title?: string }) {
   const user = useUser();
   const { data: stores } = useLoad(() => call<MyStore[]>("/stores/mine"));
-  const { data: ov } = useLoad(() => (storeId ? call<Overview>("/store/overview", { storeId }) : Promise.resolve(null)), [storeId]);
+  const [lastId, setLastId] = useState<string | null>(null);
+  useEffect(() => setLastId(localStorage.getItem(LAST_STORE)), []);
+  // Outside a store (all-stores, admin) the menu still points at the store you used last.
+  const navId = storeId ?? (stores?.find((s) => s.id === lastId) ?? stores?.[0])?.id;
+  const { data: ov } = useLoad(() => (navId ? call<Overview>("/store/overview", { storeId: navId }) : Promise.resolve(null)), [navId]);
   const [open, setOpen] = useState(false);
-  if (!user) return <div className="grid min-h-screen place-items-center"><PageLoading /></div>;
+  if (!user) return <ShellSkeleton />;
 
   const store = stores?.find((s) => s.id === storeId);
-  const base = dash(`/store/${storeId}`);
+  const base = dash(`/store/${navId}`);
   const here = path ?? "";
+  const inStore = !!storeId;
   const initials = user.full_name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
   const Item = ({ href, label, icon, active, badge }: { href: string; label: string; icon: keyof typeof I; active: boolean; badge?: number }) => (
     <a href={href} aria-current={active ? "page" : undefined}
-      className={`relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors ${active ? "bg-ink-100 text-ink-900" : "text-ink-600 hover:bg-ink-50 hover:text-ink-900"}`}>
-      {active && <span className="absolute -left-3 top-1.5 h-6 w-1 rounded-r bg-marigold-500" />}
-      <span className={active ? "text-ink-900" : "text-ink-400"}><Icon d={I[icon]} /></span>{label}
+      className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] font-medium transition-colors ${active ? "bg-white/10 text-white" : "text-ink-300 hover:bg-white/5 hover:text-white"}`}>
+      {active && <span className="absolute -left-3 top-2 h-6 w-1 rounded-r bg-marigold-500" />}
+      <span className={active ? "text-marigold-400" : "text-ink-400 group-hover:text-ink-200"}><Icon d={I[icon]} /></span>{label}
       {!!badge && <span className="ml-auto rounded-full bg-marigold-500 px-2 py-0.5 text-[11px] font-bold text-ink-950">{badge}</span>}
     </a>
   );
-  const section = (t: string) => <p className="px-3 pb-1.5 pt-6 text-xs font-semibold text-ink-400">{t}</p>;
-  const crumb = [store?.name, title ?? (here.endsWith("/orders") ? "Orders" : here.endsWith("/analytics") ? "Analytics" : here.endsWith("/products") ? "Products" : here.endsWith("/team") ? "Team" : here.endsWith("/settings") ? "Brand and theme" : storeId ? "Overview" : "All stores")].filter(Boolean) as string[];
+  const section = (t: string) => <p className="px-3 pb-2 pt-6 text-[11px] font-bold uppercase tracking-[0.14em] text-ink-500">{t}</p>;
+  const is = (seg: string) => inStore && here.endsWith(seg);
+  const pageName = title ?? (is("/orders") ? "Orders" : is("/analytics") ? "Analytics" : is("/products") ? "Products" : is("/customers") ? "Customers" : is("/team") ? "Team" : is("/settings") ? "Brand and theme" : storeId ? "Home" : here === "/admin" ? "Platform" : "All stores");
 
   return (
     <div className="min-h-screen lg:flex lg:h-screen lg:overflow-hidden">
       {open && <button aria-label="Close menu" onClick={() => setOpen(false)} className="fixed inset-0 z-30 bg-ink-950/40 lg:hidden" />}
-      <aside className={`fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col border-r border-ink-200 bg-white shadow-xl transition-transform duration-200 motion-reduce:transition-none lg:static lg:z-auto lg:h-full lg:w-[236px] lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? "translate-x-0" : "invisible -translate-x-full lg:visible"}`}>
-        <div className="flex h-14 items-center px-5"><a href={dash("/")}><Logo /></a></div>
-        <nav onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }} className="flex-1 overflow-y-auto px-3 pb-4">
-          <Item href={dash("/")} label="All stores" icon="stores" active={here === "/"} />
-          {storeId && stores && (
+      <aside className={`fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col bg-ink-900 shadow-xl transition-transform duration-200 motion-reduce:transition-none lg:relative lg:z-auto lg:h-full lg:w-[256px] lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? "translate-x-0" : "invisible -translate-x-full lg:visible"}`}>
+        <div className="relative flex h-16 items-center px-5"><a href={dash("/")}><Logo light /></a></div>
+        <nav onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }} className="relative flex-1 overflow-y-auto px-3 pb-4">
+          {!stores ? <NavSkeleton /> : stores.length > 0 && <Switcher stores={stores} current={store} />}
+          {!stores ? null : navId ? (
             <>
-              {section("Store")}
-              <div className="mb-2 flex items-center gap-2.5 rounded-lg border border-ink-200 bg-ink-50 p-2">
-                {store?.logo_url
-                  // eslint-disable-next-line @next/next/no-img-element
-                  ? <img src={mediaUrl(store.logo_url)} alt="" className="h-8 w-8 rounded-md bg-white object-contain" />
-                  : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-sm font-bold text-white" style={{ background: store?.theme.primary ?? "#14183a" }}>{store?.name.slice(0, 1).toUpperCase()}</span>}
-                <select aria-label="Switch store" value={storeId} onChange={(e) => (window.location.href = dash(`/store/${e.target.value}`))}
-                  className="min-w-0 flex-1 cursor-pointer truncate border-0 bg-transparent p-0 text-sm font-semibold text-ink-900 focus:ring-0">
-                  {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
-              </div>
+              {section("Sell")}
               <div className="space-y-0.5">
-                <Item href={base} label="Overview" icon="home" active={here === base} />
-                <Item href={`${base}/analytics`} label="Analytics" icon="chart" active={here.endsWith("/analytics")} />
-                <Item href={`${base}/orders`} label="Orders" icon="orders" active={here.endsWith("/orders")} badge={ov?.pending_orders} />
-                <Item href={`${base}/products`} label="Products" icon="box" active={here.endsWith("/products")} />
-                <Item href={`${base}/team`} label="Team" icon="team" active={here.endsWith("/team")} />
-                <Item href={`${base}/settings`} label="Brand and theme" icon="brush" active={here.endsWith("/settings")} />
+                <Item href={base} label="Home" icon="home" active={inStore && here === base} />
+                <Item href={`${base}/orders`} label="Orders" icon="orders" active={is("/orders")} badge={ov?.pending_orders} />
+                <Item href={`${base}/products`} label="Products" icon="box" active={is("/products")} />
+                <Item href={`${base}/customers`} label="Customers" icon="customers" active={is("/customers")} />
+                <Item href={`${base}/analytics`} label="Analytics" icon="chart" active={is("/analytics")} />
+              </div>
+              {section("Manage")}
+              <div className="space-y-0.5">
+                <Item href={`${base}/team`} label="Team" icon="team" active={is("/team")} />
+                <Item href={`${base}/settings`} label="Brand and theme" icon="brush" active={is("/settings")} />
               </div>
             </>
+          ) : (
+            <Item href={dash("/?all")} label="All stores" icon="stores" active={here === "/"} />
           )}
           {user.is_platform_admin && <>{section("Platform")}<Item href={dash("/admin")} label="All stores on Kinyo" icon="shield" active={here === "/admin"} /></>}
         </nav>
-        <div className="flex items-center gap-3 border-t border-ink-200 p-3">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink-900 text-xs font-bold text-white">{initials}</span>
-          <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{user.full_name}</p><p className="truncate text-xs text-ink-500">{user.email}</p></div>
-          <button onClick={() => { setToken(null); window.location.href = dash("/login"); }} aria-label="Log out" title="Log out" className="rounded-md p-2 text-ink-500 hover:bg-ink-100 hover:text-ink-900"><Icon d={I.out} /></button>
+        <div className="relative m-3 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-2.5">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-marigold-500 text-xs font-extrabold text-ink-950">{initials}</span>
+          <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-white">{user.full_name}</p><p className="truncate text-xs text-ink-400">{user.email}</p></div>
+          <button onClick={() => { setToken(null); window.location.href = dash("/login"); }} aria-label="Log out" title="Log out" className="rounded-lg p-2 text-ink-400 hover:bg-white/10 hover:text-white"><Icon d={I.out} /></button>
         </div>
       </aside>
 
-      <div className="min-w-0 lg:h-full lg:flex-1 lg:overflow-y-auto">
-        <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-4 border-b border-ink-200 bg-white/85 px-5 backdrop-blur lg:px-8">
-          <div className="flex items-center gap-3">
-            <button className="rounded-md p-1.5 text-ink-700 hover:bg-ink-100 lg:hidden" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}><Icon d={I.menu} s={22} /></button>
-            <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm">
-              {crumb.map((c, i) => <span key={c} className="flex items-center gap-2">{i > 0 && <span className="text-ink-300">/</span>}<span className={i === crumb.length - 1 ? "font-semibold text-ink-900" : "text-ink-500"}>{c}</span></span>)}
-            </nav>
+      <div className="relative min-w-0 lg:h-full lg:flex-1 lg:overflow-y-auto">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-ink-200/70 bg-ink-50 px-4 sm:px-5 lg:px-8">
+          <button className="rounded-md p-1.5 text-ink-700 hover:bg-ink-100 lg:hidden" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}><Icon d={I.menu} s={22} /></button>
+          <p className="hidden shrink-0 font-display text-lg font-bold md:block">{pageName}</p>
+          <div className="flex flex-1 justify-end gap-2 md:justify-center">{navId && <Search storeId={navId} />}</div>
+          <div className="flex shrink-0 items-center gap-2">
+            {navId && <Bell storeId={navId} count={ov?.pending_orders ?? 0} />}
+            {store?.status === "active" && (
+              <a href={storefrontUrl(store.slug)} target="_blank" rel="noreferrer" title="View storefront" className="hidden h-10 items-center gap-2 rounded-xl border border-ink-200 bg-white px-3.5 text-sm font-semibold shadow-sm transition hover:border-ink-300 hover:shadow sm:inline-flex"><span className="pulse-dot h-1.5 w-1.5 rounded-full bg-leaf-600" /><span className="hidden xl:inline">View storefront</span><Icon d={I.ext} s={14} /></a>
+            )}
           </div>
-          {store?.status === "active" && (
-            <a href={storefrontUrl(store.slug)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-sm font-semibold hover:bg-ink-50"><Icon d={I.ext} s={15} />View storefront</a>
-          )}
         </header>
-        <main className="px-4 py-6 sm:px-5 sm:py-8 lg:px-8"><div className="mx-auto max-w-6xl">{children}</div></main>
+        <main className="relative px-4 py-6 sm:px-5 sm:py-8 lg:px-8"><div className="mx-auto max-w-6xl">{children}</div></main>
+        <CreateStoreDialog />
       </div>
     </div>
   );

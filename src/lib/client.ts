@@ -16,6 +16,7 @@ export function useBusy() {
 }
 
 const KEY = "kinyo_token";
+export const LAST_STORE = "kinyo:last-store";
 export const getToken = () => (typeof window === "undefined" ? null : localStorage.getItem(KEY));
 export const setToken = (t: string | null) => (t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY));
 
@@ -67,4 +68,46 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, tick]);
   return { data, error, reload: () => setTick((t) => t + 1) };
+}
+
+/** Same as uploadImage, but reports progress (0–1). Uses XHR because fetch has no upload progress. */
+export function uploadImageWithProgress(file: File, storeId: string, onProgress: (p: number) => void, signal?: AbortSignal): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${BROWSER_API}/v1/store/uploads`);
+    xhr.setRequestHeader("Authorization", `Bearer ${getToken()}`);
+    xhr.setRequestHeader("X-Store-Id", storeId);
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    xhr.onload = () => {
+      let data: { url?: string; detail?: unknown } = {};
+      try { data = JSON.parse(xhr.responseText); } catch {}
+      if (xhr.status >= 200 && xhr.status < 300 && data.url) resolve(data.url);
+      else reject(new ApiError(xhr.status, typeof data.detail === "string" ? data.detail : "Upload failed"));
+    };
+    xhr.onerror = () => reject(new ApiError(0, "Network error. Check your connection and try again."));
+    xhr.onabort = () => reject(new ApiError(0, "Upload cancelled"));
+    signal?.addEventListener("abort", () => xhr.abort());
+    const fd = new FormData();
+    fd.append("file", file);
+    xhr.send(fd);
+  });
+}
+
+/** Authenticated file download (e.g. the Excel export): fetches as a blob and saves it with the server's filename. */
+export async function download(path: string, storeId: string, fallbackName: string): Promise<void> {
+  const headers: Record<string, string> = { "X-Store-Id": storeId };
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const r = await fetch(`${BROWSER_API}/v1${path}`, { headers });
+  if (!r.ok) {
+    const d = (await r.json().catch(() => ({}))).detail;
+    throw new ApiError(r.status, typeof d === "string" ? d : "Download failed");
+  }
+  const cd = r.headers.get("Content-Disposition") ?? "";
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(cd)?.[1];
+  const name = star ? decodeURIComponent(star) : /filename="?([^";]+)"?/i.exec(cd)?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await r.blob());
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
 }

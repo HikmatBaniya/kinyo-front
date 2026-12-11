@@ -10,8 +10,10 @@ export const metadata: Metadata = { title: "Kinyo", description: "Your own onlin
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${head.variable} ${body.variable} ${serif.variable}`}>
-      <body className="min-h-screen antialiased">{children}</body>
+    // suppressHydrationWarning: browser extensions (Grammarly, colour pickers, password managers) add
+    // attributes to <html>/<body> before React loads. This only ignores attribute diffs on these two tags.
+    <html lang="en" className={`${head.variable} ${body.variable} ${serif.variable}`} suppressHydrationWarning>
+      <body className="min-h-screen antialiased" suppressHydrationWarning>{children}</body>
     </html>
   );
 }

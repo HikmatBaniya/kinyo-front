@@ -1,6 +1,6 @@
 "use client";
 import Shell from "@/components/Shell";
-import { Badge, Button, ErrorText, PageHeader, Panel } from "@/components/ui";
+import { Avatar, Badge, Button, Empty, ErrorText, PageHeader, Panel, SkelRows, StatTiles } from "@/components/ui";
 import { Store } from "@/lib/api";
 import { call, useLoad } from "@/lib/client";
 
@@ -10,15 +10,21 @@ export default function Admin() {
   const pending = data?.filter((s) => s.status === "pending").length ?? 0;
   return (
     <Shell path="/admin">
-      <PageHeader title="Platform stores" sub={data ? `${data.length} stores, ${pending} waiting for approval` : undefined} />
+      <PageHeader title="Platform stores" />
+      <div className="mb-6"><StatTiles cols={4} stats={[
+        { label: "All stores", value: data?.length, icon: "store", tone: "ink" },
+        { label: "Waiting for approval", value: data ? pending : undefined, icon: "alert", tone: "marigold", alert: pending > 0, note: pending ? "Review below" : "Queue is clear" },
+        { label: "Live", value: data?.filter((s) => s.status === "active").length, icon: "check", tone: "leaf" },
+        { label: "Suspended", value: data?.filter((s) => s.status === "suspended").length, icon: "draft", tone: "magenta" },
+      ]} /></div>
       <ErrorText>{error}</ErrorText>
       <Panel className="overflow-hidden">
         <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm">
-          <thead className="bg-ink-50 text-ink-500"><tr><th className="px-5 py-3 font-medium">Store</th><th className="font-medium">Address</th><th className="font-medium">Status</th><th /></tr></thead>
+          <thead className="bg-ink-50/80 text-xs uppercase tracking-wider text-ink-500"><tr><th className="px-5 py-3 font-semibold">Store</th><th className="font-medium">Address</th><th className="font-medium">Status</th><th /></tr></thead>
           <tbody className="divide-y divide-ink-100">
             {data?.map((s) => (
-              <tr key={s.id}>
-                <td className="px-5 py-3.5 font-semibold">{s.name}</td>
+              <tr key={s.id} className="transition-colors hover:bg-ink-50/60">
+                <td className="px-5 py-3.5"><span className="flex items-center gap-3 font-semibold"><Avatar name={s.name} size={34} />{s.name}</span></td>
                 <td className="text-ink-500">{s.slug}</td>
                 <td><Badge v={s.status} /></td>
                 <td className="px-5 text-right">
@@ -30,7 +36,8 @@ export default function Admin() {
             ))}
           </tbody>
         </table></div>
-        {data?.length === 0 && <p className="p-8 text-center text-ink-500">No stores have registered yet.</p>}
+        {!data && !error && <SkelRows rows={4} avatar label="Loading stores" />}
+        {data?.length === 0 && <Empty icon="store" title="No stores yet" text="New stores appear here for approval as sellers register." />}
       </Panel>
     </Shell>
   );

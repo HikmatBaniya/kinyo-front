@@ -20,7 +20,13 @@ export default function VariantPicker({ variants, currency }: { variants: Varian
 
   return (
     <div>
-      <p className="tnum font-display text-3xl font-bold" style={{ color: "var(--brand)" }}>{formatPrice(v.price, currency)}</p>
+      <p className="flex flex-wrap items-baseline gap-x-3">
+        <span className="tnum font-display text-3xl font-bold" style={{ color: "var(--brand)" }}>{formatPrice(v.price, currency)}</span>
+        {v.compare_at_price && Number(v.compare_at_price) > Number(v.price) && (<>
+          <s className="tnum text-lg text-ink-400">{formatPrice(v.compare_at_price, currency)}</s>
+          <span className="rounded-full bg-magenta-100 px-2 py-0.5 text-xs font-bold text-magenta-600">Save {Math.round((1 - Number(v.price) / Number(v.compare_at_price)) * 100)}%</span>
+        </>)}
+      </p>
       {variants.length > 1 && (
         <fieldset className="mt-6"><legend className="mb-2 text-sm font-medium">Option</legend>
           <div className="flex flex-wrap gap-2">

@@ -1,10 +1,11 @@
+import type { Metadata } from "next";
 import CartProvider from "@/components/storefront/CartProvider";
 import Header from "@/components/storefront/Header";
 import { StorePrefixProvider } from "@/components/storefront/StorePrefix";
 import Tracker from "@/components/storefront/Tracker";
 import { getStoreCtx } from "@/lib/server";
 import { marketingUrl } from "@/lib/routes";
-import { Store, Template, storefront } from "@/lib/api";
+import { Store, Template, mediaUrl, storefront } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,27 @@ const look: Record<Template, { r: string; page: string }> = {
   boutique: { r: "0px", page: "bg-[#fbfaf8]" },
   bazaar: { r: "6px", page: "bg-ink-50" },
 };
+
+/** Letter tile in the store's brand colour, for stores without a logo. */
+function letterIcon(name: string, brand: string) {
+  const letter = (name.trim()[0] ?? "S").toUpperCase().replace(/[<&>"']/g, "");
+  const fg = /^#?(?:[fF]{3}|[fF]{6}|[eE][0-9a-fA-F]{5})$/.test(brand) ? "#14183a" : "#ffffff";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="${brand}"/><text x="32" y="44" font-family="Arial,Helvetica,sans-serif" font-size="36" font-weight="700" fill="${fg}" text-anchor="middle">${letter}</text></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+/** Each storefront shows its own name and logo in the browser tab, not Kinyo's. */
+export async function generateMetadata(): Promise<Metadata> {
+  const store = await storefront<Store>("/store", await getStoreCtx()).catch(() => null);
+  if (!store) return {};
+  const brand = /^#[0-9a-fA-F]{3,8}$/.test(store.theme.primary ?? "") ? store.theme.primary! : "#14183a";
+  const icon = store.logo_url ? mediaUrl(store.logo_url) : letterIcon(store.name, brand);
+  return {
+    title: { default: store.name, template: `%s · ${store.name}` },
+    description: store.theme.tagline || `Shop ${store.name} online. Pay with cash when your order arrives.`,
+    icons: { icon: [{ url: icon }], apple: [{ url: icon }] },
+  };
+}
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getStoreCtx();
