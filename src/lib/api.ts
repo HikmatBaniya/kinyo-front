@@ -34,7 +34,7 @@ export class ApiError extends Error {
 }
 
 export function formatPrice(amount: string | number, currency = "NPR") {
-  return `${currency === "NPR" ? "Rs." : currency} ${Number(amount).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+  return `${currency === "NPR" ? "Rs." : currency} ${Number(amount).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 /** Server-side storefront fetch; the API resolves the tenant from the slug (path mode) or Host (subdomain mode). */
@@ -58,3 +58,14 @@ export type Analytics = {
   top_cities: { city: string; orders: number; sales: number }[];
   top_pages: { path: string; visitors: number }[];
 };
+
+export type Customer = {
+  key: string; name: string; phone: string; email: string | null; city: string; address: string;
+  orders: number; live_orders: number; open_orders: number; spent: string; to_collect: string; first_order: string; last_order: string;
+};
+export type CustomerSegment = "repeat" | "new" | "open" | "inactive" | "one_time";
+export type CustomerPage = {
+  items: Customer[]; total: number; counts: Record<CustomerSegment | "all", number>; cities: string[];
+  summary: { customers: number; repeat: number; new_30d: number; repeat_rate: number; avg_spent: string };
+};
+export type CustomerDetail = Customer & { orders_list: Order[]; top_products: { product_title: string; qty: number; spent: string; image: string | null }[]; addresses: string[] };

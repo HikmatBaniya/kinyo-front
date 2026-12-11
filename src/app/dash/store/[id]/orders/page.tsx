@@ -6,6 +6,7 @@ import Dropdown from "@/components/Select";
 import { Avatar, Button, Empty, Ico, PageHeader, Panel, Skel, Spinner, icons } from "@/components/ui";
 import { Order, OrderPage, OrderStatus, formatPrice, mediaUrl } from "@/lib/api";
 import { call, download } from "@/lib/client";
+import { Pager, Range, STATUS, StatusPill, waLink, when } from "@/components/list";
 
 /* ------------------------------------------------------------------ filters in the URL */
 type Tab = "all" | "open" | OrderStatus;
@@ -17,13 +18,6 @@ const TABS: { k: Tab; label: string }[] = [
   { k: "all", label: "All" }, { k: "pending", label: "New" }, { k: "confirmed", label: "Confirmed" },
   { k: "out_for_delivery", label: "Out for delivery" }, { k: "delivered", label: "Delivered" }, { k: "cancelled", label: "Cancelled" },
 ];
-const STATUS: Record<OrderStatus, { label: string; cls: string; dot: string }> = {
-  pending: { label: "New", cls: "bg-marigold-100 text-ink-900", dot: "bg-marigold-500" },
-  confirmed: { label: "Confirmed", cls: "bg-sky-50 text-sky-800", dot: "bg-sky-500" },
-  out_for_delivery: { label: "Out for delivery", cls: "bg-violet-50 text-violet-800", dot: "bg-violet-500" },
-  delivered: { label: "Delivered", cls: "bg-leaf-100 text-leaf-600", dot: "bg-leaf-600" },
-  cancelled: { label: "Cancelled", cls: "bg-ink-100 text-ink-500", dot: "bg-ink-400" },
-};
 const NEXT: Partial<Record<OrderStatus, { to: OrderStatus; label: string; short: string }>> = {
   pending: { to: "confirmed", label: "Confirm order", short: "Confirm" },
   confirmed: { to: "out_for_delivery", label: "Send out for delivery", short: "Send out" },
@@ -70,19 +64,8 @@ function filterParams(q: Q, withStatus = true) {
   return p;
 }
 
-const when = (s: string) => {
-  const d = new Date(s), now = new Date();
-  const mins = Math.round((now.getTime() - d.getTime()) / 60000);
-  if (mins < 1) return "Just now";
-  if (mins < 60) return `${mins} min ago`;
-  if (d.toDateString() === now.toDateString()) return `Today, ${d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
-  const y = new Date(now); y.setDate(now.getDate() - 1);
-  if (d.toDateString() === y.toDateString()) return `Yesterday, ${d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
-  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
-};
 const full = (s: string) => new Date(s).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 const qty = (o: Order) => o.items.reduce((a, i) => a + i.quantity, 0);
-const waLink = (phone: string) => { const d = phone.replace(/\D/g, ""); return `https://wa.me/${d.length === 10 ? `977${d}` : d}`; };
 
 type Toast = { id: number; text: string; tone: "ok" | "err" };
 type ConfirmReq = { title: string; text: string; action: string; danger?: boolean; run: () => Promise<void> };
@@ -601,11 +584,6 @@ function Drawer({ id, storeId, initial, onClose, onMove, onPrev, onNext }: {
 }
 
 /* ------------------------------------------------------------------ small pieces */
-function StatusPill({ s }: { s: OrderStatus }) {
-  const st = STATUS[s];
-  return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${st.cls}`}><span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />{st.label}</span>;
-}
-
 function ItemStack({ o }: { o: Order }) {
   const shown = o.items.slice(0, 3);
   const n = qty(o);
@@ -640,22 +618,6 @@ function Check({ checked, onChange, label }: { checked: boolean; onChange: () =>
   return <input type="checkbox" checked={checked} onChange={onChange} aria-label={label} className="h-4 w-4 cursor-pointer rounded accent-ink-900" />;
 }
 
-/** Two inputs applied together on blur or Enter (price or date range). */
-function Range({ a, b, type, onApply, labels, placeholders }: { a: string; b: string; type: "number" | "date"; onApply: (a: string, b: string) => void; labels: [string, string]; placeholders: [string, string] }) {
-  const [x, setX] = useState(a);
-  const [y, setY] = useState(b);
-  useEffect(() => { setX(a); setY(b); }, [a, b]);
-  const apply = () => { if (x !== a || y !== b) onApply(x, y); };
-  const cls = "tnum h-10 w-full min-w-0 rounded-xl border bg-white px-3.5 text-sm font-semibold shadow-[0_1px_2px_rgba(20,24,58,0.05)] transition placeholder:font-medium placeholder:text-ink-400 hover:border-ink-300 focus:border-ink-900 focus:outline-none focus:ring-4 focus:ring-marigold-500/25";
-  const extra = type === "number" ? { min: 0, inputMode: "decimal" as const } : { max: y || undefined };
-  return (
-    <div className="flex items-center gap-2">
-      <input type={type} value={x} onChange={(e) => setX(e.target.value)} onBlur={apply} onKeyDown={(e) => e.key === "Enter" && apply()} placeholder={placeholders[0]} aria-label={labels[0]} {...extra} className={`${cls} ${a ? "border-ink-900/70" : "border-ink-200"}`} />
-      <span className="text-ink-300">–</span>
-      <input type={type} value={y} onChange={(e) => setY(e.target.value)} onBlur={apply} onKeyDown={(e) => e.key === "Enter" && apply()} placeholder={placeholders[1]} aria-label={labels[1]} {...(type === "number" ? { min: 0, inputMode: "decimal" as const } : { min: x || undefined })} className={`${cls} ${b ? "border-ink-900/70" : "border-ink-200"}`} />
-    </div>
-  );
-}
 
 function BulkBtn({ children, onClick, danger }: { children: React.ReactNode; onClick: () => void | Promise<void>; danger?: boolean }) {
   const [busy, setBusy] = useState(false);
@@ -667,22 +629,6 @@ function BulkBtn({ children, onClick, danger }: { children: React.ReactNode; onC
   );
 }
 
-function Pager({ page, pages, go }: { page: number; pages: number; go: (p: number) => void }) {
-  const nums = Array.from(new Set([1, page - 1, page, page + 1, pages])).filter((n) => n >= 1 && n <= pages).sort((x, y) => x - y);
-  const btn = "grid h-8 min-w-8 place-items-center rounded-lg px-2 text-sm font-semibold tnum transition";
-  return (
-    <nav className="flex items-center gap-1" aria-label="Pages">
-      <button type="button" className={`${btn} text-ink-600 hover:bg-ink-100 disabled:opacity-30`} disabled={page <= 1} onClick={() => go(page - 1)} aria-label="Previous page">‹</button>
-      {nums.map((n, i) => (
-        <span key={n} className="flex items-center gap-1">
-          {i > 0 && n - nums[i - 1] > 1 && <span className="px-1 text-ink-400">…</span>}
-          <button type="button" onClick={() => go(n)} aria-current={n === page ? "page" : undefined} className={`${btn} ${n === page ? "bg-ink-900 text-white" : "text-ink-600 hover:bg-ink-100"}`}>{n}</button>
-        </span>
-      ))}
-      <button type="button" className={`${btn} text-ink-600 hover:bg-ink-100 disabled:opacity-30`} disabled={page >= pages} onClick={() => go(page + 1)} aria-label="Next page">›</button>
-    </nav>
-  );
-}
 
 function Confirm({ title, text, action, danger, run, onClose, onError }: ConfirmReq & { onClose: () => void; onError: (m: string) => void }) {
   const [busy, setBusy] = useState(false);
