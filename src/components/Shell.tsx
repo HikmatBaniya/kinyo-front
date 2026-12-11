@@ -254,6 +254,28 @@ export default function Shell({ children, storeId, path, title }: { children: Re
   const is = (seg: string) => inStore && here.endsWith(seg);
   const pageName = title ?? (is("/orders") ? "Orders" : is("/analytics") ? "Analytics" : is("/products") ? "Products" : is("/customers") ? "Customers" : is("/team") ? "Team" : is("/settings") ? "Brand and theme" : storeId ? "Home" : here === "/admin" ? "Platform" : "All stores");
 
+  // First visit with no store yet: a menu with nothing in it only distracts, so show a slim top bar
+  // and give the onboarding the full width. The sidebar appears once the first store exists.
+  if (stores?.length === 0 && here === "/" && !user.is_platform_admin) {
+    return (
+      <div className="min-h-screen bg-ink-50">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-ink-200/70 bg-ink-50/90 px-4 backdrop-blur sm:px-8">
+          <a href={dash("/")} aria-label="Kinyo home"><Logo /></a>
+          <div className="flex items-center gap-2">
+            <span className="hidden text-right sm:block">
+              <span className="block text-sm font-semibold leading-tight text-ink-900">{user.full_name}</span>
+              <span className="block text-xs text-ink-500">{user.email}</span>
+            </span>
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-marigold-500 text-xs font-extrabold text-ink-950">{initials}</span>
+            <button onClick={() => { setToken(null); window.location.href = dash("/login"); }} aria-label="Log out" title="Log out" className="rounded-lg p-2 text-ink-500 hover:bg-ink-100 hover:text-ink-900"><Icon d={I.out} /></button>
+          </div>
+        </header>
+        <main className="px-4 py-6 sm:px-8 sm:py-10"><div className="mx-auto max-w-6xl">{children}</div></main>
+        <CreateStoreDialog />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen lg:flex lg:h-screen lg:overflow-hidden">
       {open && <button aria-label="Close menu" onClick={() => setOpen(false)} className="fixed inset-0 z-30 bg-ink-950/40 lg:hidden" />}
