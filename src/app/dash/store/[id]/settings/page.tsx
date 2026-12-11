@@ -1,131 +1,200 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useStoreId } from "@/components/StoreShell";
-import { Button, Card, ErrorText, Input, PageHeader, Skel } from "@/components/ui";
-import { MyStore, Template, mediaUrl } from "@/lib/api";
-import { call, uploadImage, useBusy, useLoad } from "@/lib/client";
+import { Badge, Button, PageHeader, Skel } from "@/components/ui";
+import { MyStore } from "@/lib/api";
+import { LAST_STORE, call, useBusy, useLoad } from "@/lib/client";
+import { dash, storefrontLabel, storefrontUrl } from "@/lib/routes";
 
-const swatches = ["#14183a", "#b8145a", "#1f7a4d", "#c2410c", "#0e5a8a", "#6d28d9"];
-const templates: { key: Template; name: string; blurb: string }[] = [
-  { key: "market", name: "Market", blurb: "Clean grid. Fits any catalogue." },
-  { key: "boutique", name: "Boutique", blurb: "Airy and editorial. Best with strong photos." },
-  { key: "bazaar", name: "Bazaar", blurb: "Bold and dense. Best for many products." },
-];
-
-function Mini({ t, color }: { t: Template; color: string }) {
-  const tile = <div className="aspect-[4/5] rounded-sm bg-ink-200" />;
-  if (t === "boutique")
-    return (<div className="space-y-1.5 p-2"><div className="text-center text-[10px] font-semibold" style={{ color, fontFamily: "serif" }}>Store name</div>
-      <div className="grid grid-cols-[1.4fr_1fr] gap-1.5"><div className="aspect-[4/5] rounded-sm bg-ink-200" /><div className="flex flex-col justify-center gap-1"><div className="h-1.5 w-full rounded bg-ink-300" /><div className="h-1.5 w-2/3 rounded bg-ink-200" /></div></div>
-      <div className="grid grid-cols-2 gap-1.5">{tile}{tile}</div></div>);
-  if (t === "bazaar")
-    return (<div><div className="h-5 w-full" style={{ background: color }} /><div className="grid grid-cols-4 gap-1 p-2">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <div key={i} className="aspect-square rounded-sm border-2 border-ink-900 bg-ink-100" />)}</div></div>);
-  return (<div className="space-y-1.5 p-2"><div className="flex items-center justify-between"><div className="text-[10px] font-bold" style={{ color }}>Store name</div><div className="h-2 w-8 rounded-full bg-ink-100" /></div>
-    <div className="grid grid-cols-3 gap-1.5">{tile}{tile}{tile}</div></div>);
-}
+type Form = { name: string; fee: string; free: string };
+const fromStore = (s: MyStore): Form => ({ name: s.name, fee: String(Number(s.shipping_fee)), free: s.free_shipping_over ? String(Number(s.free_shipping_over)) : "" });
+const field = "h-10 w-full rounded-xl border border-ink-200 bg-white px-3 text-sm transition placeholder:text-ink-400 hover:border-ink-300 focus:border-ink-900 focus:outline-none focus:ring-4 focus:ring-marigold-500/25 disabled:cursor-not-allowed disabled:bg-ink-50 disabled:text-ink-500";
 
 export default function Settings() {
   const id = useStoreId();
   const { data, reload } = useLoad(() => call<MyStore[]>("/stores/mine"));
   const store = data?.find((s) => s.id === id);
-  const [f, setF] = useState({ name: "", logo: "" as string | null, template: "market" as Template, primary: "#14183a", tagline: "", fee: "0", free: "" });
-  const [msg, setMsg] = useState("");
-  const [err, setErr] = useState("");
-  const [up, setUp] = useState(false);
-
-  useEffect(() => {
-    if (store) setF({ name: store.name, logo: store.logo_url, template: store.theme.template ?? "market", primary: store.theme.primary ?? "#14183a", tagline: store.theme.tagline ?? "", fee: String(Number(store.shipping_fee)), free: store.free_shipping_over ? String(Number(store.free_shipping_over)) : "" });
-  }, [store]);
-
-  async function logo(file?: File) {
-    if (!file) return;
-    setUp(true); setErr("");
-    try { setF({ ...f, logo: await uploadImage(file, id) }); } catch (e) { setErr((e as Error).message); }
-    setUp(false);
-  }
+  const owner = store?.role === "owner";
+  const [f, setF] = useState<Form | null>(null);
+  const [saved, setSaved] = useState<Form | null>(null);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [busy, run] = useBusy();
-  async function save(e: React.FormEvent) {
-    e.preventDefault(); setMsg(""); setErr("");
+
+  useEffect(() => { if (store) { const v = fromStore(store); setF(v); setSaved(v); } }, [store]);
+  const dirty = useMemo(() => !!f && !!saved && JSON.stringify(f) !== JSON.stringify(saved), [f, saved]);
+  const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement>) => { setF((x) => (x ? { ...x, [k]: e.target.value } : x)); setNote(null); };
+
+  async function save(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (!f || !dirty) return;
     await run(async () => {
       try {
-        await call("/store/settings", { method: "PATCH", storeId: id, body: {
-          name: f.name, logo_url: f.logo, shipping_fee: f.fee || "0", free_shipping_over: f.free || null,
-          theme: { template: f.template, primary: f.primary, tagline: f.tagline },
-        } });
-        setMsg("Saved. Your storefront is updated."); reload();
-      } catch (e) { setErr((e as Error).message); }
+        await call("/store/settings", { method: "PATCH", storeId: id, body: { name: f.name.trim(), shipping_fee: f.fee || "0", free_shipping_over: f.free || null } });
+        setSaved(f); setNote({ ok: true, text: "Changes saved" }); reload();
+      } catch (x) { setNote({ ok: false, text: (x as Error).message }); }
     });
+  }
+  async function copy() {
+    if (!store) return;
+    try { await navigator.clipboard.writeText(storefrontUrl(store.slug)); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch {}
+  }
+
+  if (!store || !f) {
+    return (
+      <div className="mx-auto max-w-4xl">
+        <PageHeader title="Settings" />
+        <div className="space-y-5" aria-busy="true">{[0, 1].map((i) => <div key={i} className="rounded-2xl border border-ink-200 bg-white p-5">{[0, 1, 2].map((j) => <Skel key={j} className="mb-3 h-10 !rounded-xl" />)}</div>)}</div>
+      </div>
+    );
   }
 
   return (
-    <form onSubmit={save}>
-      <PageHeader title="Brand and theme">
-        <Button variant="accent" busy={busy}>{busy ? "Saving…" : "Save changes"}</Button>
+    <div className="mx-auto max-w-4xl">
+      <PageHeader title="Settings" sub="Store details, delivery and account actions.">
+        {owner && (
+          <div className="flex items-center gap-3">
+            {note && <span role="status" className={`hidden text-sm font-semibold sm:inline ${note.ok ? "text-leaf-600" : "text-magenta-600"}`}>{note.text}</span>}
+            {dirty && <button type="button" onClick={() => { setF(saved); setNote(null); }} className="text-sm font-semibold text-ink-500 hover:text-ink-900">Discard</button>}
+            <Button busy={busy} disabled={!dirty} onClick={() => save()}>{busy ? "Saving…" : dirty ? "Save changes" : "Saved"}</Button>
+          </div>
+        )}
       </PageHeader>
-      <ErrorText>{err}</ErrorText>
-      {msg && <p role="status" className="mb-4 rounded-xl bg-leaf-100 px-3 py-2 text-sm text-leaf-600">{msg}</p>}
+      {note && !note.ok && <p role="alert" className="mb-4 rounded-xl bg-magenta-100 px-3.5 py-2.5 text-sm text-magenta-600 sm:hidden">{note.text}</p>}
+      {!owner && <p className="mb-5 rounded-xl bg-ink-100 px-3.5 py-2.5 text-sm text-ink-600">You&apos;re a {store.role} here. Only the owner can change these settings.</p>}
 
-      {!store ? (
-        <div className="space-y-6" aria-busy="true">
-          <Card className="sm:p-6"><Skel className="h-5 w-36" /><div className="mt-5 flex flex-wrap items-center gap-6"><Skel className="h-28 w-28 !rounded-2xl" /><div className="space-y-2"><Skel className="h-10 w-32 !rounded-xl" /><Skel className="h-2.5 w-48" /></div><div className="min-w-64 flex-1"><Skel className="h-3 w-24" /><Skel className="mt-2 h-11 !rounded-xl" /></div></div></Card>
-          <Card className="sm:p-6"><Skel className="h-5 w-28" /><Skel className="mt-2 h-3 w-72" /><div className="mt-5 grid gap-4 md:grid-cols-3">{[0, 1, 2].map((i) => <Skel key={i} className="h-44 !rounded-2xl" />)}</div></Card>
-          <Card className="sm:p-6"><Skel className="h-5 w-36" /><div className="mt-5 grid max-w-xl gap-4 sm:grid-cols-2"><Skel className="h-11 !rounded-xl" /><Skel className="h-11 !rounded-xl" /></div></Card>
-        </div>
-      ) : (
-      <div className="space-y-6">
-        <Card className="dash-in sm:p-6">
-          <h2 className="mb-4 font-display text-lg font-bold">Store identity</h2>
-          <div className="flex flex-wrap items-center gap-6">
-            <div className="grid h-28 w-28 place-items-center overflow-hidden rounded-2xl border border-dashed border-ink-300 bg-white">
-              {f.logo
-                // eslint-disable-next-line @next/next/no-img-element
-                ? <img src={mediaUrl(f.logo)} alt="Store logo" className="h-full w-full object-contain p-2" />
-                : <span className="px-2 text-center text-xs text-ink-500">No logo yet</span>}
-            </div>
-            <div className="space-y-2">
-              <label className="inline-flex cursor-pointer items-center rounded-lg border border-ink-200 bg-white px-4 py-2.5 text-sm font-semibold hover:bg-ink-100 focus-within:outline focus-within:outline-2 focus-within:outline-marigold-500">
-                {up ? "Uploading…" : f.logo ? "Replace logo" : "Upload logo"}
-                <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => logo(e.target.files?.[0])} />
-              </label>
-              {f.logo && <button type="button" className="block text-sm text-magenta-600 underline" onClick={() => setF({ ...f, logo: null })}>Remove logo</button>}
-              <p className="max-w-xs text-xs text-ink-500">A square or wide PNG with a transparent background works best.</p>
-            </div>
-            <div className="min-w-64 flex-1"><Input label="Store name" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
-          </div>
-        </Card>
+      <form onSubmit={save} className="space-y-5">
+        <fieldset disabled={!owner}>
+          <Group title="Store">
+            <Row label="Store name" hint="Shown in your store header, emails and receipts.">
+              <input required minLength={2} maxLength={120} value={f.name} onChange={set("name")} className={field} />
+            </Row>
+            <Row label="Store address" hint="Fixed, so links you've shared keep working.">
+              <div className="flex h-10 items-center gap-1 rounded-xl border border-ink-200 bg-ink-50 pl-3 pr-1">
+                <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink-600">{storefrontLabel(store.slug)}</span>
+                <button type="button" onClick={copy} className="rounded-lg px-2 py-1 text-xs font-semibold text-ink-700 hover:bg-white">{copied ? "Copied ✓" : "Copy"}</button>
+                <a href={storefrontUrl(store.slug)} target="_blank" rel="noreferrer" className="rounded-lg px-2 py-1 text-xs font-semibold text-ink-700 hover:bg-white" aria-label="Open storefront">Open ↗</a>
+              </div>
+            </Row>
+            <Row label="Overview">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <Badge v={store.status} />
+                <Chip>{store.currency}</Chip>
+                <Chip>You&apos;re <b className="font-semibold capitalize text-ink-900">{store.role}</b></Chip>
+              </div>
+            </Row>
+          </Group>
 
-        <Card className="dash-in sm:p-6">
-          <h2 className="mb-1 font-display text-lg font-bold">Template</h2>
-          <p className="mb-4 text-sm text-ink-500">Changes the layout of your whole storefront. Your products stay the same.</p>
-          <div role="radiogroup" aria-label="Storefront template" className="grid gap-4 md:grid-cols-3">
-            {templates.map((t) => (
-              <button key={t.key} type="button" role="radio" aria-checked={f.template === t.key} onClick={() => setF({ ...f, template: t.key })}
-                className={`overflow-hidden rounded-2xl border-2 bg-white text-left transition-all ${f.template === t.key ? "border-ink-900 shadow-[0_14px_30px_-18px_rgba(20,24,58,0.5)]" : "border-ink-200 hover:-translate-y-0.5 hover:border-ink-400"}`}>
-                <div className="bg-ink-50"><Mini t={t.key} color={f.primary} /></div>
-                <div className="border-t border-ink-100 p-3"><p className="font-semibold">{t.name}{f.template === t.key && <span className="ml-2 text-xs font-medium text-leaf-600">Selected</span>}</p><p className="text-xs text-ink-500">{t.blurb}</p></div>
-              </button>
-            ))}
-          </div>
-          <div className="mt-6 grid gap-6 md:grid-cols-2">
-            <fieldset><legend className="mb-2 text-sm font-medium text-ink-800">Brand colour</legend>
-              <div className="flex flex-wrap items-center gap-2">
-                {swatches.map((c) => <button type="button" key={c} aria-label={`Use ${c}`} onClick={() => setF({ ...f, primary: c })} className={`h-9 w-9 rounded-full ring-offset-2 ${f.primary === c ? "ring-2 ring-ink-900" : ""}`} style={{ background: c }} />)}
-                <input type="color" aria-label="Custom colour" value={f.primary} onChange={(e) => setF({ ...f, primary: e.target.value })} className="h-9 w-9 cursor-pointer rounded-full border border-ink-200 bg-white p-0.5" />
-              </div></fieldset>
-            <Input label="Announcement bar" value={f.tagline} maxLength={120} onChange={(e) => setF({ ...f, tagline: e.target.value })} placeholder="Free delivery inside Kathmandu valley" />
-          </div>
-        </Card>
+          <div className="h-5" />
 
-        <Card className="dash-in sm:p-6">
-          <h2 className="mb-1 font-display text-lg font-bold">Delivery charge</h2>
-          <p className="mb-4 text-sm text-ink-500">Added to every order at checkout.</p>
-          <div className="grid max-w-xl gap-4 sm:grid-cols-2">
-            <Input label="Delivery charge (Rs.)" type="number" min="0" step="0.01" value={f.fee} onChange={(e) => setF({ ...f, fee: e.target.value })} />
-            <Input label="Free delivery over (Rs.)" type="number" min="0" step="0.01" value={f.free} onChange={(e) => setF({ ...f, free: e.target.value })} hint="Leave empty to always charge delivery" />
-          </div>
-        </Card>
+          <Group title="Delivery">
+            <Row label="Delivery charge" hint="Added to every order at checkout.">
+              <Money value={f.fee} onChange={set("fee")} />
+            </Row>
+            <Row label="Free delivery over" hint="Leave empty to always charge delivery.">
+              <Money value={f.free} onChange={set("free")} placeholder="No free delivery" />
+            </Row>
+          </Group>
+        </fieldset>
+        <button type="submit" className="hidden" aria-hidden tabIndex={-1} />
+      </form>
+
+      <section className="mt-5 overflow-hidden rounded-2xl border border-magenta-600/25 bg-white">
+        <h2 className="border-b border-magenta-600/15 bg-magenta-100/40 px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-magenta-600">Danger zone</h2>
+        {owner ? (
+          <Row label="Delete this store" hint="Removes the storefront, products, orders, customers, team and photos. Can't be undone.">
+            <div className="flex sm:justify-end"><Button variant="danger" onClick={() => setDeleting(true)}>Delete store</Button></div>
+          </Row>
+        ) : (
+          <Row label="Leave this store" hint="You lose access straight away. The owner can add you again.">
+            <div className="flex sm:justify-end"><a href={dash(`/store/${id}/team`)} className="rounded-xl border border-ink-200 px-4 py-2.5 text-sm font-semibold hover:bg-ink-50">Leave from Team</a></div>
+          </Row>
+        )}
+      </section>
+
+      {deleting && <DeleteDialog store={store} onClose={() => setDeleting(false)} />}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ pieces */
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="dash-in overflow-hidden rounded-2xl border border-ink-200 bg-white">
+      <h2 className="border-b border-ink-100 bg-ink-50/60 px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-ink-500">{title}</h2>
+      <div className="divide-y divide-ink-100">{children}</div>
+    </section>
+  );
+}
+
+/** Label and help on the left, control on the right; stacks on small screens. */
+function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="grid gap-2 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] sm:items-center sm:gap-8">
+      <div>
+        <p className="text-sm font-semibold text-ink-900">{label}</p>
+        {hint && <p className="mt-0.5 text-xs leading-relaxed text-ink-500">{hint}</p>}
       </div>
-      )}
-    </form>
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
+
+function Money({ value, onChange, placeholder }: { value: string; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void; placeholder?: string }) {
+  return (
+    <div className="relative">
+      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-ink-400">Rs.</span>
+      <input type="number" min="0" step="0.01" inputMode="decimal" value={value} onChange={onChange} placeholder={placeholder ?? "0"} className={`${field} tnum pl-11`} />
+    </div>
+  );
+}
+
+const Chip = ({ children }: { children: React.ReactNode }) => (
+  <span className="rounded-full bg-ink-100 px-2.5 py-1 text-xs font-medium text-ink-600">{children}</span>
+);
+
+function DeleteDialog({ store, onClose }: { store: MyStore; onClose: () => void }) {
+  const [text, setText] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const ok = text.trim().toLowerCase() === store.slug;
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !busy) onClose(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [busy, onClose]);
+
+  async function del(e: React.FormEvent) {
+    e.preventDefault();
+    if (!ok) return;
+    setBusy(true); setErr("");
+    try {
+      await call("/store", { method: "DELETE", storeId: store.id, body: { confirm: text.trim() } });
+      if (localStorage.getItem(LAST_STORE) === store.id) localStorage.removeItem(LAST_STORE);
+      window.location.href = dash("/?all");
+    } catch (x) { setErr((x as Error).message); setBusy(false); }
+  }
+
+  return createPortal(
+    <div className="fixed inset-0 z-[110] grid place-items-center p-4" role="alertdialog" aria-modal="true" aria-labelledby="del-title">
+      <div className="dialog-fade absolute inset-0 bg-ink-950/50" onClick={() => !busy && onClose()} />
+      <form onSubmit={del} className="dialog-pop relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+        <h3 id="del-title" className="text-lg font-bold">Delete {store.name}?</h3>
+        <p className="mt-1.5 text-sm text-ink-500">This permanently deletes the storefront and everything in it: products, orders, customers, team members and photos. Customers will no longer be able to visit it.</p>
+        <label className="mt-5 block text-sm">
+          <span className="mb-1.5 block font-medium text-ink-800">Type <b className="font-mono">{store.slug}</b> to confirm</span>
+          <input autoFocus value={text} onChange={(e) => { setText(e.target.value); setErr(""); }} autoComplete="off" spellCheck={false}
+            className="h-11 w-full rounded-xl border border-ink-200 px-3.5 font-mono text-sm focus:border-magenta-600 focus:outline-none focus:ring-4 focus:ring-magenta-600/15" />
+        </label>
+        {err && <p className="mt-3 rounded-lg bg-magenta-100 px-3 py-2 text-sm text-magenta-600" role="alert">{err}</p>}
+        <div className="mt-6 flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button variant="danger" busy={busy} disabled={!ok}>{busy ? "Deleting…" : "Delete forever"}</Button>
+        </div>
+      </form>
+    </div>,
+    document.body,
   );
 }

@@ -4,7 +4,10 @@
   --font-sans: var(--font-body), system-ui, sans-serif;
   --font-serif-face: var(--font-serif), Georgia, serif;
   --font-display: var(--font-head), var(--font-body), sans-serif;
+}
 
+/* Not inline: utilities read these colours through var(), so a dark storefront can swap them. */
+@theme {
   --color-ink-950: #0f1230;
   --color-ink-900: #14183a;
   --color-ink-800: #1e2352;
@@ -16,6 +19,7 @@
   --color-ink-200: #d9dbe8;
   --color-ink-100: #ecedf4;
   --color-ink-50: #f6f7fb;
+  --color-surface: #ffffff; /* cards, header, inputs; dark storefronts darken it */
   --color-marigold-600: #d98f00;
   --color-marigold-500: #f2a900;
   --color-marigold-400: #ffc233;
@@ -32,6 +36,10 @@ html { -webkit-text-size-adjust: 100%; }
 body { background: var(--color-ink-50); color: var(--color-ink-900); font-family: var(--font-sans); }
 h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0.02em; }
 .tnum { font-variant-numeric: tabular-nums; }
+
+/* Storefront: the template's fonts and text colour (see lib/design.ts designVars). */
+.sf { font-family: var(--sf-body); color: var(--color-ink-900); background: var(--sf-page); }
+.sf h1, .sf h2, .sf h3, .sf .font-display { font-family: var(--sf-head); }
 
 /* In the base layer so components that draw their own focus ring (focus:outline-none) can switch it off.
    Unlayered, it beat every Tailwind utility and doubled up on inputs. */

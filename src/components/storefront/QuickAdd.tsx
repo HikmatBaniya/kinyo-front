@@ -10,7 +10,7 @@ export default function QuickAdd({ variantId }: { variantId: string }) {
   const [busy, run] = useBusy();
   return (
     <div>
-      <button type="button" disabled={busy} aria-busy={busy} onClick={() => run(async () => setErr((await add(variantId)) ?? ""))} className="flex w-full items-center justify-center gap-2 rounded-md py-1.5 text-sm font-bold text-white disabled:opacity-70" style={{ background: "var(--brand)" }}>{busy ? <><Spinner />Adding…</> : "Add to cart"}</button>
+      <button type="button" disabled={busy} aria-busy={busy} onClick={() => run(async () => setErr((await add(variantId)) ?? ""))} className="flex w-full items-center justify-center gap-2 py-1.5 text-sm font-bold disabled:opacity-70" style={{ background: "var(--brand)", color: "var(--on-brand)", borderRadius: "var(--btn-r)" }}>{busy ? <><Spinner />Adding…</> : "Add to cart"}</button>
       {err && <p role="alert" className="mt-1 text-xs text-magenta-600">{err}</p>}
     </div>
   );

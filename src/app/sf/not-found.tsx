@@ -21,10 +21,10 @@ export default async function StorePageNotFound() {
       <p className="mt-3 max-w-sm text-ink-500">This item may have sold out, been taken down, or the link has a typo. Plenty more on the shelves though.</p>
       <div className="mt-3"><LostPath className="bg-ink-100 text-ink-500" /></div>
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-        <a href={home} className="inline-flex items-center gap-2 rounded-[var(--r)] px-6 py-3 font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:opacity-95" style={{ background: "var(--brand)" }}>
+        <a href={home} className="inline-flex items-center gap-2 rounded-[var(--r)] px-6 py-3 font-semibold shadow-sm transition hover:-translate-y-0.5 hover:opacity-95" style={{ background: "var(--brand)", color: "var(--on-brand)" }}>
           Continue shopping
         </a>
-        <a href={`${prefix}/track`} className="inline-flex items-center rounded-[var(--r)] border border-ink-200 bg-white px-6 py-3 font-semibold text-ink-800 transition hover:border-ink-400">Track an order</a>
+        <a href={`${prefix}/track`} className="inline-flex items-center rounded-[var(--r)] border border-ink-200 bg-surface px-6 py-3 font-semibold text-ink-800 transition hover:border-ink-400">Track an order</a>
         <BackButton fallback={home} className="inline-flex items-center gap-1.5 px-3 py-3 font-semibold text-ink-500 transition hover:text-ink-900" />
       </div>
     </section>

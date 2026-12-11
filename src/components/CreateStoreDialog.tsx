@@ -9,7 +9,7 @@ import { LAST_STORE, call } from "@/lib/client";
 export const NEW_STORE_EVENT = "kinyo:new-store";
 export const openCreateStore = () => window.dispatchEvent(new Event(NEW_STORE_EVENT));
 
-const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
+export const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 
 /** "Himal Kurta & Co." -> "himal-kurta-co" */
 export function slugify(s: string) {

@@ -7,7 +7,7 @@ export default function Gallery({ images, title }: { images: string[]; title: st
   const [i, setI] = useState(0);
   return (
     <div>
-      <div className="aspect-[4/5] overflow-hidden rounded-2xl bg-ink-100">
+      <div className="aspect-[4/5] overflow-hidden bg-ink-100" style={{ borderRadius: "calc(var(--r, 12px) * 4 / 3)" }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {images.length ? <img src={mediaUrl(images[i])} alt={title} className="h-full w-full object-cover" /> : <Placeholder text={title} />}
       </div>
@@ -16,7 +16,7 @@ export default function Gallery({ images, title }: { images: string[]; title: st
           {images.map((src, n) => (
             <li key={src}>
               <button type="button" onClick={() => setI(n)} aria-label={`Show photo ${n + 1}`} aria-current={n === i}
-                className={`h-16 w-16 overflow-hidden rounded-lg border-2 ${n === i ? "border-[var(--brand)]" : "border-transparent opacity-70 hover:opacity-100"}`}>
+                style={{ borderRadius: "calc(var(--r, 12px) * 2 / 3)" }} className={`h-16 w-16 overflow-hidden border-2 ${n === i ? "border-[var(--brand)]" : "border-transparent opacity-70 hover:opacity-100"}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={mediaUrl(src)} alt="" className="h-full w-full object-cover" />
               </button>

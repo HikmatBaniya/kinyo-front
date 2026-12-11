@@ -85,7 +85,7 @@ export default function Home() {
   const base = dash(`/store/${id}`);
 
   const steps = [
-    { done: !!store?.logo_url, text: "Add your logo", sub: "Makes your store instantly recognisable", href: `${base}/settings` },
+    { done: !!store?.logo_url, text: "Add your logo", sub: "Makes your store instantly recognisable", href: `${base}/brand` },
     { done: (ov?.published ?? 0) > 0, text: "Publish your first product", sub: "Customers can't order what they can't see", href: `${base}/products` },
     { done: !!store && (Number(store.shipping_fee) > 0 || store.free_shipping_over !== null), text: "Set your delivery charge", sub: "So totals are right at checkout", href: `${base}/settings` },
   ];
@@ -314,7 +314,7 @@ export default function Home() {
                 ["Add product", icons.plus, `${base}/products`, "bg-marigold-100 text-marigold-600"],
                 ["Orders", icons.receipt, `${base}/orders`, "bg-ink-100 text-ink-700"],
                 ["Invite team", icons.users, `${base}/team`, "bg-leaf-100 text-leaf-600"],
-                ["Edit look", icons.sparkle, `${base}/settings`, "bg-magenta-100 text-magenta-600"],
+                ["Edit look", icons.sparkle, `${base}/brand`, "bg-magenta-100 text-magenta-600"],
               ].map(([label, d, href, tone]) => (
                 <a key={label} href={href} className="group rounded-2xl border border-ink-200 p-3.5 transition-colors hover:border-ink-300 hover:shadow-[0_12px_24px_-16px_rgba(20,24,58,0.4)]">
                   <span className={`grid h-9 w-9 place-items-center rounded-xl ${tone}`}><Ico d={d} s={17} /></span>

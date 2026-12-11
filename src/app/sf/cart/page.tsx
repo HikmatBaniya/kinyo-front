@@ -18,7 +18,7 @@ export default function CartPage() {
       <div className="py-24 text-center">
         <h1 className="text-3xl font-bold">Your cart is empty</h1>
         <p className="mt-2 text-ink-500">Add something you like and it will wait here.</p>
-        <a href={`${prefix}/`} className="mt-6 inline-block px-6 py-3 font-semibold text-white" style={{ background: "var(--brand)", borderRadius: "var(--r)" }}>Browse products</a>
+        <a href={`${prefix}/`} className="mt-6 inline-block px-6 py-3 font-semibold" style={{ background: "var(--brand)", color: "var(--on-brand)", borderRadius: "var(--btn-r)" }}>Browse products</a>
       </div>
     );
   const blocked = cart.lines.some((l) => !l.ok);
@@ -57,7 +57,7 @@ export default function CartPage() {
           ))}
         </ul>
       </div>
-      <aside className="h-fit border border-ink-200 bg-white p-6" style={{ borderRadius: "var(--r)" }}>
+      <aside className="h-fit border border-ink-200 bg-surface p-6" style={{ borderRadius: "var(--r)" }}>
         <h2 className="text-lg font-semibold">Order summary</h2>
         <dl className="tnum mt-4 space-y-2 text-sm">
           <div className="flex justify-between"><dt className="text-ink-500">Subtotal</dt><dd>{formatPrice(cart.subtotal)}</dd></div>
@@ -66,7 +66,7 @@ export default function CartPage() {
         </dl>
         {toFree > 0 && Number(cart.shipping) > 0 && <p className="mt-3 rounded-lg bg-marigold-100 px-3 py-2 text-xs text-marigold-600">Add {formatPrice(toFree)} more for free delivery.</p>}
         <a href={blocked ? undefined : `${prefix}/checkout`} aria-disabled={blocked}
-          className={`mt-5 block py-3.5 text-center font-semibold text-white ${blocked ? "pointer-events-none opacity-40" : ""}`} style={{ background: "var(--brand)", borderRadius: "var(--r)" }}>Checkout</a>
+          className={`mt-5 block py-3.5 text-center font-semibold ${blocked ? "pointer-events-none opacity-40" : ""}`} style={{ background: "var(--brand)", color: "var(--on-brand)", borderRadius: "var(--btn-r)" }}>Checkout</a>
         <p className="mt-3 text-center text-xs text-ink-500">You pay in cash when the order arrives.</p>
       </aside>
     </div>

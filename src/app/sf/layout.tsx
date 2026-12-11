@@ -5,15 +5,11 @@ import { StorePrefixProvider } from "@/components/storefront/StorePrefix";
 import Tracker from "@/components/storefront/Tracker";
 import { getStoreCtx } from "@/lib/server";
 import { marketingUrl } from "@/lib/routes";
-import { Store, Template, mediaUrl, storefront } from "@/lib/api";
+import { Store, mediaUrl, storefront } from "@/lib/api";
+import { Design, designVars, headingWeight, resolveDesign } from "@/lib/design";
+import { designFontClasses } from "@/lib/fonts";
 
 export const dynamic = "force-dynamic";
-
-const look: Record<Template, { r: string; page: string }> = {
-  market: { r: "12px", page: "bg-white" },
-  boutique: { r: "0px", page: "bg-[#fbfaf8]" },
-  bazaar: { r: "6px", page: "bg-ink-50" },
-};
 
 /** Letter tile in the store's brand colour, for stores without a logo. */
 function letterIcon(name: string, brand: string) {
@@ -41,24 +37,45 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   const store = await storefront<Store>("/store", ctx);
   if (!store) return <>{children}</>;
   const brand = store.theme.primary ?? "#14183a";
-  const template = (store.theme.template ?? "market") as Template;
+  const design = resolveDesign(store.theme);
+  const t = design.tokens;
   return (
     <StorePrefixProvider value={ctx.prefix}>
     <CartProvider>
       <Tracker />
-      <div style={{ ["--brand" as string]: brand, ["--r" as string]: look[template].r }} className={`flex min-h-screen flex-col ${look[template].page}`}>
-        {store.theme.tagline && <p className="px-4 py-2 text-center text-sm font-medium text-white" style={{ background: template === "bazaar" ? "#0f1230" : brand }}>{store.theme.tagline}</p>}
-        <Header store={store} template={template} />
+      <div style={designVars(design, brand)} className={`sf flex min-h-screen flex-col ${designFontClasses(design)}`}>
+        {store.theme.tagline && <p className="px-4 py-2 text-center text-sm font-medium" style={t.announce === "dark" ? { background: "#0f1230", color: "#fff" } : { background: "var(--brand)", color: "var(--on-brand)" }}>{store.theme.tagline}</p>}
+        <Header store={store} design={design} />
         <div className="mx-auto w-full max-w-6xl flex-1 px-5 py-8">{children}</div>
-        <footer className="border-t border-ink-100 bg-white">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-5 py-6 text-sm text-ink-500">
-            <span className="font-semibold text-ink-800">{store.name}</span>
-            <span>Pay with cash when your order arrives · <a href={`${ctx.prefix}/track`} className="font-semibold text-ink-700 underline">Track an order</a></span>
-            <span>Store by <a className="font-semibold text-ink-700" href={marketingUrl()}>kinyo</a></span>
-          </div>
-        </footer>
+        <Footer store={store} design={design} prefix={ctx.prefix} />
       </div>
     </CartProvider>
     </StorePrefixProvider>
+  );
+}
+
+function Footer({ store, design, prefix }: { store: Store; design: Design; prefix: string }) {
+  const track = <a href={`${prefix}/track`} className="font-semibold underline">Track an order</a>;
+  const kinyo = <span>Store by <a className="font-semibold" href={marketingUrl()}>kinyo</a></span>;
+  if (design.sections.footer === "brand")
+    return (
+      <footer className="mt-8" style={{ background: "var(--brand)", color: "var(--on-brand)" }}>
+        <div className="mx-auto grid max-w-6xl gap-6 px-5 py-12 text-sm sm:grid-cols-[1fr_auto] sm:items-end">
+          <div>
+            <p className={`font-display text-3xl ${headingWeight(design.tokens)}`}>{store.name}</p>
+            {store.theme.tagline && <p className="mt-2 max-w-md opacity-80">{store.theme.tagline}</p>}
+          </div>
+          <div className="space-y-1 opacity-90 sm:text-right"><p>Pay with cash when your order arrives · {track}</p><p>{kinyo}</p></div>
+        </div>
+      </footer>
+    );
+  return (
+    <footer className="border-t border-ink-100 bg-surface">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-5 py-6 text-sm text-ink-500">
+        <span className="font-semibold text-ink-800">{store.name}</span>
+        <span>Pay with cash when your order arrives · <a href={`${prefix}/track`} className="font-semibold text-ink-700 underline">Track an order</a></span>
+        <span>Store by <a className="font-semibold text-ink-700" href={marketingUrl()}>kinyo</a></span>
+      </div>
+    </footer>
   );
 }

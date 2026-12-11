@@ -15,8 +15,13 @@ export type Product = {
 };
 export type ProductPage = { items: Product[]; total: number; counts: Record<ProductStatus | "all", number>; brands: string[]; tags: string[] };
 export type Collection = { id: string; title: string; slug: string };
-export type Template = "market" | "boutique" | "bazaar";
-export type Theme = { template?: Template; primary?: string; tagline?: string };
+import type { DesignOverrides, TemplateId } from "./design";
+export type Template = TemplateId;
+export type FilterSettings = { enabled: boolean; category: boolean; price: boolean; stock: boolean; sale: boolean; sort: boolean };
+export const DEFAULT_FILTERS: FilterSettings = { enabled: false, category: true, price: true, stock: true, sale: true, sort: true };
+export type Facets = { total: number; total_all: number; collections: { slug: string; title: string; count: number }[]; price_min: string | null; price_max: string | null; on_sale_count: number; in_stock_count: number };
+export type HeaderDisplay = "both" | "logo" | "name";
+export type Theme = { design?: DesignOverrides; header?: HeaderDisplay; filters?: Partial<FilterSettings>; template?: Template; primary?: string; tagline?: string; banner_url?: string | null; banner_title?: string; banner_subtitle?: string; banner_cta?: string };
 export type Store = { id: string; name: string; slug: string; status: "pending" | "active" | "suspended"; currency: string; theme: Theme; logo_url: string | null; shipping_fee: string; free_shipping_over: string | null };
 export type MyStore = Store & { role: "owner" | "manager" | "staff" };
 export type CartLine = { variant_id: string; product_title: string; product_slug: string; variant_title: string; image: string | null; unit_price: string; quantity: number; line_total: string; available: number | null; ok: boolean };
@@ -28,6 +33,12 @@ export type OrderPage = { items: Order[]; total: number; counts: Record<OrderSta
 export type Overview = { pending_orders: number; open_orders: number; revenue: string; published: number; drafts: number; low_stock: number };
 export type Role = "owner" | "manager" | "staff";
 export type Member = { user_id: string; email: string; full_name: string; role: Role; joined_at: string | null };
+export type InviteStatus = "pending" | "expired" | "accepted" | "declined" | "revoked";
+export type Invitation = {
+  id: string; email: string; role: Role; status: InviteStatus; created_at: string; expires_at: string;
+  last_sent_at: string | null; send_count: number; email_error: string | null; invited_by_name: string | null; link: string | null;
+};
+export type AddMemberResult = { kind: "added" | "invited"; member: Member | null; invitation: Invitation | null; email_sent: boolean };
 export type User = { id: string; email: string; full_name: string; is_platform_admin: boolean };
 
 export class ApiError extends Error {

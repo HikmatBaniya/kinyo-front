@@ -21,7 +21,7 @@ export default function VariantPicker({ variants, currency }: { variants: Varian
   return (
     <div>
       <p className="flex flex-wrap items-baseline gap-x-3">
-        <span className="tnum font-display text-3xl font-bold" style={{ color: "var(--brand)" }}>{formatPrice(v.price, currency)}</span>
+        <span className="tnum font-display text-3xl font-bold" style={{ color: "var(--brand-ink)" }}>{formatPrice(v.price, currency)}</span>
         {v.compare_at_price && Number(v.compare_at_price) > Number(v.price) && (<>
           <s className="tnum text-lg text-ink-400">{formatPrice(v.compare_at_price, currency)}</s>
           <span className="rounded-full bg-magenta-100 px-2 py-0.5 text-xs font-bold text-magenta-600">Save {Math.round((1 - Number(v.price) / Number(v.compare_at_price)) * 100)}%</span>
@@ -34,8 +34,8 @@ export default function VariantPicker({ variants, currency }: { variants: Varian
               const gone = x.track_inventory && x.on_hand - x.reserved <= 0;
               return (
                 <button key={x.id} type="button" onClick={() => { setSel(x.id); setQty(1); setErr(""); }} aria-pressed={sel === x.id}
-                  className={`border px-4 py-2 text-sm font-medium ${sel === x.id ? "border-transparent text-white" : "border-ink-200 hover:border-ink-400"} ${gone ? "line-through opacity-50" : ""}`}
-                  style={{ borderRadius: "var(--r)", ...(sel === x.id ? { background: "var(--brand)" } : {}) }}>{x.title}</button>
+                  className={`border px-4 py-2 text-sm font-medium ${sel === x.id ? "border-transparent" : "border-ink-200 hover:border-ink-400"} ${gone ? "line-through opacity-50" : ""}`}
+                  style={{ borderRadius: "var(--r)", ...(sel === x.id ? { background: "var(--brand)", color: "var(--on-brand)" } : {}) }}>{x.title}</button>
               );
             })}
           </div>
@@ -51,7 +51,7 @@ export default function VariantPicker({ variants, currency }: { variants: Varian
           <button type="button" className="px-3 py-2 disabled:opacity-30" aria-label="More" disabled={qty >= max || out} onClick={() => setQty(qty + 1)}>+</button>
         </div>
         <button type="button" disabled={out || max === 0 || busy} aria-busy={busy} onClick={() => run(async () => { setErr((await add(sel, qty)) ?? ""); setQty(1); })}
-          className="flex flex-1 items-center justify-center gap-2 py-3.5 font-semibold text-white disabled:opacity-60" style={{ background: "var(--brand)", borderRadius: "var(--r)" }}>
+          className="flex flex-1 items-center justify-center gap-2 py-3.5 font-semibold disabled:opacity-60" style={{ background: "var(--brand)", color: "var(--on-brand)", borderRadius: "var(--btn-r)" }}>
           {busy ? <><Spinner />Adding…</> : out ? "Sold out" : max === 0 ? "All available units are in your cart" : "Add to cart"}
         </button>
       </div>
