@@ -9,13 +9,18 @@ const CartIcon = () => (<svg width="20" height="20" viewBox="0 0 24 24" fill="no
 function Brand({ store, template, light }: { store: Store; template: Template; light?: boolean }) {
   const prefix = usePrefix();
   const font = template === "boutique" ? "font-[family-name:var(--font-serif-face)] font-semibold tracking-tight" : "font-display font-extrabold";
+  // The owner picks logo, name or both; without a logo only the name can show.
+  const mode = store.logo_url ? (store.theme.header ?? "both") : "name";
+  const logoH = mode === "logo" ? (template === "boutique" ? "h-16" : "h-12") : (template === "boutique" ? "h-12" : "h-9");
   return (
     <a href={`${prefix}/`} className="flex items-center gap-3" aria-label={`${store.name} home`}>
-      {store.logo_url
+      {mode !== "name" && (
         // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={mediaUrl(store.logo_url)} alt="" className={`object-contain ${template === "boutique" ? "h-12" : "h-9"} ${light ? "rounded bg-white p-0.5" : ""}`} />
-        : null}
-      <span className={`${font} ${template === "boutique" ? "text-3xl" : "text-2xl"} ${store.logo_url && template !== "boutique" ? "hidden sm:inline" : ""}`} style={{ color: light ? "#fff" : "var(--brand)" }}>{store.name}</span>
+        <img src={mediaUrl(store.logo_url!)} alt={mode === "logo" ? store.name : ""} className={`max-w-[220px] object-contain ${logoH} ${light ? "rounded bg-white p-0.5" : ""}`} />
+      )}
+      {mode !== "logo" && (
+        <span className={`${font} ${template === "boutique" ? "text-3xl" : "text-2xl"} ${mode === "both" && template !== "boutique" ? "hidden sm:inline" : ""}`} style={{ color: light ? "#fff" : "var(--brand)" }}>{store.name}</span>
+      )}
     </a>
   );
 }

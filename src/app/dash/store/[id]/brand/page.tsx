@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useStoreId } from "@/components/StoreShell";
 import { Button, Card, ErrorText, PageHeader, Skel, Spinner } from "@/components/ui";
-import { DEFAULT_FILTERS, FilterSettings, MyStore, Template, mediaUrl } from "@/lib/api";
+import { DEFAULT_FILTERS, FilterSettings, HeaderDisplay, MyStore, Template, mediaUrl } from "@/lib/api";
 import { call, uploadImage, useBusy, useLoad } from "@/lib/client";
 import { storefrontLabel } from "@/lib/routes";
 
@@ -14,12 +14,12 @@ const templates: { key: Template; name: string; blurb: string }[] = [
 ];
 
 type Form = {
-  logo: string | null; template: Template; primary: string; tagline: string;
+  logo: string | null; header: HeaderDisplay; template: Template; primary: string; tagline: string;
   banner: string | null; title: string; subtitle: string; cta: string;
   filters: FilterSettings;
 };
 const fromStore = (s: MyStore): Form => ({
-  logo: s.logo_url, template: s.theme.template ?? "market", primary: s.theme.primary ?? "#14183a", tagline: s.theme.tagline ?? "",
+  logo: s.logo_url, header: s.theme.header ?? "both", template: s.theme.template ?? "market", primary: s.theme.primary ?? "#14183a", tagline: s.theme.tagline ?? "",
   banner: s.theme.banner_url ?? null, title: s.theme.banner_title ?? "", subtitle: s.theme.banner_subtitle ?? "", cta: s.theme.banner_cta ?? "",
   filters: { ...DEFAULT_FILTERS, ...s.theme.filters },
 });
@@ -53,7 +53,7 @@ export default function Brand() {
       try {
         await call("/store/settings", { method: "PATCH", storeId: id, body: {
           logo_url: f.logo,
-          theme: { template: f.template, primary: f.primary, tagline: f.tagline.trim(), banner_url: f.banner,
+          theme: { header: f.header, template: f.template, primary: f.primary, tagline: f.tagline.trim(), banner_url: f.banner,
                    banner_title: f.title.trim(), banner_subtitle: f.subtitle.trim(), banner_cta: f.cta.trim(), filters: f.filters },
         } });
         setSaved(f); setMsg("Saved. Your storefront is updated."); reload();
@@ -101,6 +101,27 @@ export default function Brand() {
                 <p className="text-xs text-ink-500">Square PNG with a transparent background works best.</p>
               </div>
             </div>
+            <fieldset className="mt-5" disabled={!f.logo}>
+              <legend className="mb-2 text-sm font-medium text-ink-800">Store header shows</legend>
+              <div role="radiogroup" className="grid gap-2 sm:grid-cols-3">
+                {([
+                  ["both", "Logo and name", "Logo with your store name beside it"],
+                  ["logo", "Logo only", "For logos that already include the name"],
+                  ["name", "Name only", "Just your store name in text"],
+                ] as const).map(([v, label, hint]) => {
+                  const on = (f.logo ? f.header : "name") === v;
+                  return (
+                    <button key={v} type="button" role="radio" aria-checked={on} onClick={() => set("header", v)}
+                      className={`rounded-xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${on ? "border-ink-900 bg-ink-50 ring-1 ring-ink-900" : "border-ink-200 hover:border-ink-400"}`}>
+                      <HeaderSketch mode={v} color={f.primary} />
+                      <span className="mt-2 block text-sm font-semibold">{label}</span>
+                      <span className="block text-xs text-ink-500">{hint}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {!f.logo && <p className="mt-2 text-xs text-ink-500">Upload a logo to choose. Without one, your store name is shown.</p>}
+            </fieldset>
           </Section>
 
           {/* ---------- banner ---------- */}
@@ -218,6 +239,15 @@ export default function Brand() {
 }
 
 /* ------------------------------------------------------------------ pieces */
+function HeaderSketch({ mode, color }: { mode: HeaderDisplay; color: string }) {
+  return (
+    <span className="flex h-8 items-center gap-1.5 rounded-lg bg-white px-2 ring-1 ring-ink-100" aria-hidden>
+      {mode !== "name" && <span className={`rounded ${mode === "logo" ? "h-5 w-12" : "h-5 w-5"}`} style={{ background: color }} />}
+      {mode !== "logo" && <span className="h-2 w-14 rounded-full" style={{ background: color, opacity: 0.55 }} />}
+    </span>
+  );
+}
+
 function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={(e) => { e.preventDefault(); onChange(!on); }}
@@ -284,11 +314,11 @@ function Preview({ name, slug, f }: { name: string; slug: string; f: Form }) {
       </div>
       {f.tagline && <p className="truncate px-3 py-1.5 text-center text-[10px] font-semibold text-white" style={{ background: f.primary }}>{f.tagline}</p>}
       <div className={`flex items-center gap-2 px-4 py-3 ${serif ? "justify-center" : ""}`}>
-        {f.logo
+        {f.logo && f.header !== "name" && (
           // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={mediaUrl(f.logo)} alt="" className="h-7 w-7 rounded object-contain" />
-          : <span className="grid h-7 w-7 place-items-center rounded-lg text-xs font-bold text-white" style={{ background: f.primary }}>{name.slice(0, 1).toUpperCase()}</span>}
-        <span className="truncate text-sm font-bold" style={{ color: f.primary, fontFamily: serif ? "serif" : undefined }}>{name}</span>
+          <img src={mediaUrl(f.logo)} alt="" className={`rounded object-contain ${f.header === "logo" ? "h-9 max-w-[120px]" : "h-7 w-7"}`} />
+        )}
+        {(!f.logo || f.header !== "logo") && <span className="truncate text-sm font-bold" style={{ color: f.primary, fontFamily: serif ? "serif" : undefined }}>{name}</span>}
         {!serif && <span className="ml-auto h-2 w-10 rounded-full bg-ink-100" />}
       </div>
       {f.banner && (
