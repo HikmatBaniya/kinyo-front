@@ -1,6 +1,7 @@
 "use client";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { call, setToken } from "@/lib/client";
+import { BROWSER_API } from "@/lib/api";
 import Logo from "./Logo";
 import { dash, marketingUrl } from "@/lib/routes";
 import { ErrorText, Spinner } from "./ui";
@@ -13,6 +14,25 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
   const lock = useRef(false); // blocks a second submit before the first request settles
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   const login = mode === "login";
+  const [google, setGoogle] = useState(false);
+  const [gBusy, setGBusy] = useState(false);
+
+  useEffect(() => {
+    // Error handed back by the Google callback page, e.g. "Google sign-in was cancelled."
+    const e = new URLSearchParams(window.location.search).get("error");
+    if (e) { setErr(e); window.history.replaceState(null, "", window.location.pathname); }
+    call<{ google: boolean }>("/auth/providers").then((p) => setGoogle(p.google)).catch(() => {});
+    // Back button from Google restores this page from bfcache with the spinner still on.
+    const onShow = (ev: PageTransitionEvent) => { if (ev.persisted) setGBusy(false); };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
+
+  function withGoogle() {
+    setGBusy(true); setErr("");
+    const back = `${window.location.origin}${dash("/auth/callback")}`;
+    window.location.href = `${BROWSER_API}/v1/auth/google/start?return_to=${encodeURIComponent(back)}`;
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -45,7 +65,19 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
             {login ? <>Welcome back.<br /><span className="text-ink-500">Let&apos;s get selling.</span></>
               : <>{first ? <>Namaste, {first}.</> : <>Your shop deserves</>}<br /><span className="hl">{first ? "Let's build your store." : "its own address."}</span></>}
           </h1>
-          <form onSubmit={submit} className="auth-in mt-7 space-y-3.5" style={{ animationDelay: ".18s" }}>
+          {google && (
+            <div className="auth-in mt-7" style={{ animationDelay: ".12s" }}>
+              <button type="button" onClick={withGoogle} disabled={gBusy || busy}
+                className="inline-flex w-full items-center justify-center gap-3 rounded-2xl border border-ink-200 bg-white py-3 font-semibold text-ink-900 shadow-sm transition hover:border-ink-300 hover:bg-ink-50 disabled:opacity-70">
+                {gBusy ? <Spinner /> : <GoogleIcon />}
+                {login ? "Continue with Google" : "Sign up with Google"}
+              </button>
+              <div className="mt-5 flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-ink-400">
+                <span className="h-px flex-1 bg-ink-200" />or with email<span className="h-px flex-1 bg-ink-200" />
+              </div>
+            </div>
+          )}
+          <form onSubmit={submit} className={`auth-in ${google ? "mt-5" : "mt-7"} space-y-3.5`} style={{ animationDelay: ".18s" }}>
             {!login && (
               <Field label="Your name" icon="user">
                 <input required value={f.full_name} onChange={set("full_name")} autoComplete="name" placeholder="Sita Sharma" className="field" />
@@ -73,7 +105,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
 
             <ErrorText>{err}</ErrorText>
 
-            <button disabled={busy}
+            <button disabled={busy || gBusy}
               className="group relative inline-flex w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-ink-900 py-3.5 font-bold text-white shadow-[0_14px_30px_-12px_rgba(20,24,58,0.6)] transition hover:bg-ink-700 disabled:opacity-70">
               <span className="shine pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 skew-x-[-20deg] bg-white/15" aria-hidden />
               {busy ? <><Spinner /> {login ? "Opening your dashboard…" : "Setting up your account…"}</>
@@ -211,4 +243,15 @@ function passwordStrength(p: string) {
     { score, label: "Strong password. Nice.", bar: "bg-leaf-600" },
     { score, label: "Very strong. Your shop is safe.", bar: "bg-leaf-600" },
   ][score];
+}
+
+function GoogleIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
+      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+    </svg>
+  );
 }
