@@ -156,7 +156,7 @@ export function StatTiles({ stats, cols = 4 }: { stats: Stat[]; cols?: 3 | 4 | 5
             </div>
             {s.value == null
               ? <dd className="mt-3"><Skel className="h-7 w-20" /><Skel className="mt-2.5 h-2.5 w-28" /></dd>
-              : <><dd className={`tnum mt-2 truncate font-display text-2xl font-extrabold sm:text-[28px] ${s.alert ? "text-magenta-600" : ""}`}>{s.value}</dd>
+              : <><dd className={`tnum mt-2 truncate font-display font-extrabold ${cols === 5 ? "text-xl xl:text-2xl" : "text-2xl sm:text-[28px]"} ${s.alert ? "text-magenta-600" : ""}`}>{s.value}</dd>
                 {s.note && <div className="mt-1 text-xs text-ink-400">{s.note}</div>}</>}
           </>
         );

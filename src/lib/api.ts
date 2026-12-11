@@ -49,14 +49,20 @@ export async function storefront<T>(path: string, ctx: { host: string; slug: str
 /** Uploaded photos are stored as `/media/...` on the API; external links pass through. */
 export const mediaUrl = (src: string) => (src.startsWith("/media/") ? `${BROWSER_API}${src}` : src);
 
-export type Analytics = {
-  days: number; sales: number; orders: number; visitors: number; avg_order: number; conversion: number | null; collected: number;
-  delta: { sales: number | null; orders: number | null; visitors: number | null };
-  series: { date: string; orders: number; sales: number; visitors: number }[];
+export type AnalyticsPoint = { date: string; orders: number; sales: number; visitors: number };
+export type AnalyticsTotals = { sales: number; orders: number; visitors: number; avg_order: number; conversion: number | null };
+export type Analytics = AnalyticsTotals & {
+  days: number; from: string; to: string; prev_from: string; prev_to: string; bucket: "day" | "week";
+  units: number; collected: number; to_collect: number; previous: AnalyticsTotals;
+  delta: Record<"sales" | "orders" | "visitors" | "avg_order" | "conversion", number | null>;
+  series: AnalyticsPoint[]; series_prev: AnalyticsPoint[];
   status: Record<string, number>;
-  top_products: { title: string; units: number; revenue: number }[];
+  top_products: { title: string; units: number; revenue: number; orders: number; image: string | null }[];
   top_cities: { city: string; orders: number; sales: number }[];
   top_pages: { path: string; visitors: number }[];
+  customers: { new: number; returning: number };
+  funnel: { visitors: number; product_viewers: number; orders: number };
+  heatmap: { dow: number; hour: number; orders: number }[];
 };
 
 export type Customer = {
