@@ -37,11 +37,11 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   const ctx = await getStoreCtx();
   const live = await storefront<Store>("/store", ctx);
   if (!live) return <>{children}</>;
-  // Template preview: the saved store with another template (and colour) on top. The owner's design overrides belong to the saved template, so they are dropped.
+  // Template preview: shows the saved store with another template (and colour) on top. The saved customizations belong to the saved template, so only that template keeps them.
   const preview = await getPreview();
   const previewing = !!preview && isTemplate(preview.template);
   const store: Store = previewing
-    ? { ...live, theme: { ...live.theme, template: preview.template as Store["theme"]["template"], design: {}, primary: preview.color ?? live.theme.primary } }
+    ? { ...live, theme: { ...live.theme, template: preview.template as Store["theme"]["template"], design: preview.template === live.theme.template ? live.theme.design : {}, primary: preview.color ?? live.theme.primary } }
     : live;
   const brand = store.theme.primary ?? "#14183a";
   const design = resolveDesign(store.theme);

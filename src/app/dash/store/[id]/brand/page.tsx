@@ -6,7 +6,8 @@ import { Button, Card, ErrorText, PageHeader, Skel, Spinner } from "@/components
 import { DEFAULT_FILTERS, FilterSettings, HeaderDisplay, MyStore, ProductPage, Template, mediaUrl } from "@/lib/api";
 import { call, uploadImage, useBusy, useLoad } from "@/lib/client";
 import { storefrontLabel, storefrontUrl } from "@/lib/routes";
-import { Design, GROUPS, Group, IMAGE, TEMPLATES, TEMPLATE_IDS, designVars, headingWeight, resolveDesign } from "@/lib/design";
+import Customize, { Swatches, changeCount, useLogoColours } from "@/components/brand/Customize";
+import { Design, DesignOverrides, GROUPS, Group, IMAGE, TEMPLATES, TEMPLATE_IDS, designVars, headingWeight, resolveDesign } from "@/lib/design";
 import { allFontClasses } from "@/lib/fonts";
 
 const swatches = ["#14183a", "#b8145a", "#1f7a4d", "#c2410c", "#0e5a8a", "#6d28d9", "#a16207", "#0f766e"];
@@ -16,11 +17,13 @@ type Form = {
   logo: string | null; header: HeaderDisplay; template: Template; primary: string; tagline: string;
   banner: string | null; title: string; subtitle: string; cta: string;
   filters: FilterSettings;
+  design: DesignOverrides; // the owner's changes on top of the template
 };
 const fromStore = (s: MyStore): Form => ({
   logo: s.logo_url, header: s.theme.header ?? "both", template: s.theme.template ?? "market", primary: s.theme.primary ?? "#14183a", tagline: s.theme.tagline ?? "",
   banner: s.theme.banner_url ?? null, title: s.theme.banner_title ?? "", subtitle: s.theme.banner_subtitle ?? "", cta: s.theme.banner_cta ?? "",
   filters: { ...DEFAULT_FILTERS, ...s.theme.filters },
+  design: s.theme.design ?? {},
 });
 
 export default function Brand() {
@@ -34,8 +37,20 @@ export default function Brand() {
   const [uploading, setUploading] = useState<"logo" | "banner" | null>(null);
   const [busy, run] = useBusy();
   const [browsing, setBrowsing] = useState(false);
-  const [prevTemplate, setPrevTemplate] = useState<Template | null>(null);
-  const switchTemplate = (id: Template) => { if (f && id !== f.template) { setPrevTemplate(f.template); set("template", id); } };
+  const [customizing, setCustomizing] = useState(false);
+  useEffect(() => {
+    if (!customizing) return;
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setCustomizing(false); };
+    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
+  }, [customizing]);
+  const [prev, setPrev] = useState<{ template: Template; design: DesignOverrides } | null>(null);
+  // A new template starts clean: customisations were made for the old one. Undo brings both back.
+  const switchTemplate = (id: Template) => {
+    if (!f || id === f.template) return;
+    setPrev({ template: f.template, design: f.design });
+    setF({ ...f, template: id, design: {} }); setMsg("");
+  };
+  const logoColours = useLogoColours(f?.logo ?? null);
   // The store's own product photos, so template sketches show this shop rather than stock squares.
   const { data: products } = useLoad(() => call<ProductPage>("/store/products/page?status=published&limit=8", { storeId: id }));
   const photos = useMemo(() => (products?.items ?? []).map((p) => p.images[0]).filter(Boolean).map(mediaUrl), [products]);
@@ -58,8 +73,7 @@ export default function Brand() {
       try {
         await call("/store/settings", { method: "PATCH", storeId: id, body: {
           logo_url: f.logo,
-          // design (owner overrides) is not edited here yet; send it back so saving keeps it.
-          theme: { design: store?.theme.design ?? {}, header: f.header, template: f.template, primary: f.primary, tagline: f.tagline.trim(), banner_url: f.banner,
+          theme: { design: f.design, header: f.header, template: f.template, primary: f.primary, tagline: f.tagline.trim(), banner_url: f.banner,
                    banner_title: f.title.trim(), banner_subtitle: f.subtitle.trim(), banner_cta: f.cta.trim(), filters: f.filters },
         } });
         setSaved(f); setMsg("Saved. Your storefront is updated."); reload();
@@ -168,9 +182,9 @@ export default function Brand() {
               ))}
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-ink-50 px-4 py-3">
-              {prevTemplate
+              {prev
                 ? <p className="text-sm text-ink-600">Switched to <b className="text-ink-900">{TEMPLATES[f.template].name}</b>. Your products, logo and banner are unchanged.{" "}
-                    <button type="button" className="font-semibold text-ink-900 underline" onClick={() => { set("template", prevTemplate); setPrevTemplate(null); }}>Undo, back to {TEMPLATES[prevTemplate].name}</button></p>
+                    <button type="button" className="font-semibold text-ink-900 underline" onClick={() => { setF({ ...f, template: prev.template, design: prev.design }); setPrev(null); }}>Undo, back to {TEMPLATES[prev.template].name}</button></p>
                 : <p className="text-sm text-ink-600">Using <b className="text-ink-900">{TEMPLATES[f.template].name}</b> · {TEMPLATE_IDS.length} templates for fashion, food, crafts, tech, beauty and more.</p>}
               <Button type="button" variant="ghost" onClick={() => setBrowsing(true)}>Browse all templates</Button>
             </div>
@@ -178,6 +192,39 @@ export default function Brand() {
               <TemplateBrowser name={store.name} slug={store.slug} f={f} onClose={() => setBrowsing(false)}
                 onApply={(id) => { switchTemplate(id); setBrowsing(false); }} />
             )}
+          </Section>
+
+          {/* ---------- customise ---------- */}
+          <Section title={`Customize ${TEMPLATES[f.template].name}`} sub="Fine-tune fonts, colours, shapes and layout. Anything you don't change keeps following the template."
+            badge={changeCount(f.design) ? `${changeCount(f.design)} changed` : undefined}>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-ink-50 px-4 py-3">
+              <p className="text-sm text-ink-600">{changeCount(f.design) ? `${changeCount(f.design)} settings changed from the template.` : "Using the template as it comes."}</p>
+              <div className="flex gap-2">
+                {changeCount(f.design) > 0 && <Button type="button" variant="ghost" onClick={() => set("design", {})}>Reset</Button>}
+                <Button type="button" variant="ghost" onClick={() => setCustomizing(true)}>Customize</Button>
+              </div>
+            </div>
+            {customizing && createPortal(
+              <div className="fixed inset-0 z-[100] flex items-stretch justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="cz-title">
+                <div className="dialog-fade absolute inset-0 bg-ink-950/50" onClick={() => setCustomizing(false)} />
+                <div className="dialog-pop relative flex max-h-full w-full max-w-6xl flex-col overflow-hidden bg-white shadow-2xl sm:max-h-[90vh] sm:rounded-2xl">
+                  <div className="flex shrink-0 items-center justify-between gap-3 border-b border-ink-100 px-5 py-4">
+                    <h2 id="cz-title" className="text-lg font-bold">Customize {TEMPLATES[f.template].name}</h2>
+                    <button type="button" onClick={() => setCustomizing(false)} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-full text-ink-500 hover:bg-ink-50">✕</button>
+                  </div>
+                  <div className="grid min-h-0 flex-1 lg:grid-cols-[1fr_380px]">
+                    <div className="overflow-y-auto p-5">
+                      <Customize template={f.template} design={resolveDesign({ template: f.template, design: f.design })} overrides={f.design}
+                        onChange={(d) => set("design", d)} logoColours={logoColours} />
+                    </div>
+                    <div className="hidden overflow-y-auto border-l border-ink-100 bg-ink-50 p-5 lg:block"><Preview name={store.name} slug={store.slug} f={f} /></div>
+                  </div>
+                  <div className="flex shrink-0 items-center justify-between gap-3 border-t border-ink-100 px-5 py-3">
+                    <Button type="button" variant="ghost" disabled={!changeCount(f.design)} onClick={() => set("design", {})}>Reset to {TEMPLATES[f.template].name} defaults</Button>
+                    <Button type="button" onClick={() => setCustomizing(false)}>Done</Button>
+                  </div>
+                </div>
+              </div>, document.body)}
           </Section>
 
           {/* ---------- shop filters ---------- */}
@@ -222,6 +269,12 @@ export default function Brand() {
                   <span className="font-mono uppercase">{f.primary}</span>
                 </label>
               </div>
+              {logoColours.length > 0 && (
+                <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-ink-50 px-3 py-2">
+                  <span className="text-xs font-semibold text-ink-600">From your logo</span>
+                  <Swatches value={f.primary} colours={logoColours} onChange={(c) => set("primary", c)} />
+                </div>
+              )}
             </fieldset>
             <div className="mt-5"><Text label="Announcement bar" value={f.tagline} max={120} onChange={(v) => set("tagline", v)} placeholder="Free delivery inside Kathmandu valley" hint="A thin strip across the top of every page. Leave empty to hide it." /></div>
           </Section>
@@ -346,11 +399,11 @@ function TemplateBrowser({ name, slug, f, onClose, onApply }: { name: string; sl
             {ids.map((id) => <TemplateCard key={id} id={id} on={pick === id} color={f.primary} onPick={() => setPick(id)} onOpen={() => onApply(id)} />)}
           </div>
           <div className="hidden overflow-y-auto border-l border-ink-100 bg-ink-50 p-5 lg:block">
-            <Preview name={name} slug={slug} f={{ ...f, template: pick }} />
+            <Preview name={name} slug={slug} f={{ ...f, template: pick, design: pick === f.template ? f.design : {} }} />
           </div>
         </div>
         <div className="flex shrink-0 items-center justify-between gap-3 border-t border-ink-100 px-5 py-3">
-          <p className="min-w-0 truncate text-sm"><b>{TEMPLATES[pick].name}</b> <span className="text-ink-500">· {TEMPLATES[pick].blurb}</span></p>
+          <p className="min-w-0 truncate text-sm"><b>{TEMPLATES[pick].name}</b> <span className="text-ink-500">· {pick !== f.template && changeCount(f.design) > 0 ? `replaces your ${changeCount(f.design)} customizations (you can undo)` : TEMPLATES[pick].blurb}</span></p>
           <div className="flex shrink-0 gap-2">
             <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
             <Button type="button" variant="ghost" onClick={() => setFull(true)}>Full preview</Button>
@@ -451,7 +504,7 @@ function Mini({ design: d, color }: { design: Design; color: string }) {
 
 /** A small, faithful sketch of the storefront: announcement, header, banner, products in the chosen layout. */
 function Preview({ name, slug, f }: { name: string; slug: string; f: Form }) {
-  const d = resolveDesign({ template: f.template });
+  const d = resolveDesign({ template: f.template, design: f.design });
   const head = d.sections.header;
   const brandText = { color: head === "bar" ? "var(--on-brand)" : "var(--brand-ink)" };
   const n = { comfortable: 6, airy: 4, dense: 8, large: 4 }[d.sections.grid];
