@@ -319,16 +319,16 @@ function TemplateBrowser({ name, slug, f, onClose, onApply }: { name: string; sl
     return () => { window.removeEventListener("keydown", k); document.body.style.overflow = o; };
   }, [onClose]);
   const ids = TEMPLATE_IDS.filter((id) => group === "all" || TEMPLATES[id].group === group);
-  const chip = (on: boolean) => `whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition ${on ? "bg-ink-900 text-white" : "bg-ink-50 text-ink-600 hover:bg-ink-100"}`;
+  const chip = (on: boolean) => `shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition ${on ? "bg-ink-900 text-white" : "bg-ink-50 text-ink-600 hover:bg-ink-100"}`;
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-stretch justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="tpl-title">
       <div className="dialog-fade absolute inset-0 bg-ink-950/50" onClick={onClose} />
       <div className="dialog-pop relative flex max-h-full w-full max-w-6xl flex-col overflow-hidden bg-white shadow-2xl sm:max-h-[90vh] sm:rounded-2xl">
-        <div className="flex items-center justify-between gap-3 border-b border-ink-100 px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-ink-100 px-5 py-4">
           <div><h2 id="tpl-title" className="text-lg font-bold">Choose a template</h2><p className="text-xs text-ink-500">Click one to preview it with your logo, colour and banner.</p></div>
           <button type="button" onClick={onClose} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-full text-ink-500 hover:bg-ink-50">✕</button>
         </div>
-        <div className="flex gap-1.5 overflow-x-auto border-b border-ink-100 px-5 py-3">
+        <div className="flex shrink-0 gap-1.5 overflow-x-auto border-b border-ink-100 px-5 py-3">
           <button type="button" className={chip(group === "all")} onClick={() => setGroup("all")}>All ({TEMPLATE_IDS.length})</button>
           {groups.map((g) => <button key={g} type="button" className={chip(group === g)} onClick={() => setGroup(g)}>{GROUPS[g]}</button>)}
         </div>
@@ -340,7 +340,7 @@ function TemplateBrowser({ name, slug, f, onClose, onApply }: { name: string; sl
             <Preview name={name} slug={slug} f={{ ...f, template: pick }} />
           </div>
         </div>
-        <div className="flex items-center justify-between gap-3 border-t border-ink-100 px-5 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-ink-100 px-5 py-3">
           <p className="min-w-0 truncate text-sm"><b>{TEMPLATES[pick].name}</b> <span className="text-ink-500">· {TEMPLATES[pick].blurb}</span></p>
           <div className="flex shrink-0 gap-2">
             <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
