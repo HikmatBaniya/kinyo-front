@@ -20,6 +20,15 @@ export const LAST_STORE = "kinyo:last-store";
 export const getToken = () => (typeof window === "undefined" ? null : localStorage.getItem(KEY));
 export const setToken = (t: string | null) => (t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY));
 
+/** Where to go after signing in (e.g. back to an invite link). Same-site paths only. */
+const NEXT = "kinyo:next";
+export const setNext = (path: string) => sessionStorage.setItem(NEXT, path);
+export function takeNext(): string | null {
+  const n = typeof window === "undefined" ? null : sessionStorage.getItem(NEXT);
+  if (n) sessionStorage.removeItem(NEXT);
+  return n && n.startsWith("/") && !n.startsWith("//") ? n : null;
+}
+
 export async function call<T>(path: string, opts: { method?: string; body?: unknown; storeId?: string } = {}): Promise<T> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   const token = getToken();

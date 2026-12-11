@@ -28,6 +28,12 @@ export type OrderPage = { items: Order[]; total: number; counts: Record<OrderSta
 export type Overview = { pending_orders: number; open_orders: number; revenue: string; published: number; drafts: number; low_stock: number };
 export type Role = "owner" | "manager" | "staff";
 export type Member = { user_id: string; email: string; full_name: string; role: Role; joined_at: string | null };
+export type InviteStatus = "pending" | "expired" | "accepted" | "declined" | "revoked";
+export type Invitation = {
+  id: string; email: string; role: Role; status: InviteStatus; created_at: string; expires_at: string;
+  last_sent_at: string | null; send_count: number; email_error: string | null; invited_by_name: string | null; link: string | null;
+};
+export type AddMemberResult = { kind: "added" | "invited"; member: Member | null; invitation: Invitation | null; email_sent: boolean };
 export type User = { id: string; email: string; full_name: string; is_platform_admin: boolean };
 
 export class ApiError extends Error {

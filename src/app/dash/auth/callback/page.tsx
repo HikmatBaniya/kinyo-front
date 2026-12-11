@@ -1,6 +1,6 @@
 "use client";
 import { useEffect } from "react";
-import { setToken } from "@/lib/client";
+import { setToken, takeNext } from "@/lib/client";
 import { dash } from "@/lib/routes";
 import { Spinner } from "@/components/ui";
 
@@ -10,7 +10,7 @@ export default function AuthCallback() {
     const p = new URLSearchParams(window.location.hash.slice(1));
     window.history.replaceState(null, "", window.location.pathname); // drop the token from the address bar
     const token = p.get("token");
-    if (token) { setToken(token); window.location.replace(dash("/")); return; }
+    if (token) { setToken(token); window.location.replace(takeNext() ?? dash("/")); return; }
     const error = p.get("error") ?? "Google sign-in failed. Please try again.";
     window.location.replace(`${dash("/login")}?error=${encodeURIComponent(error)}`);
   }, []);

@@ -1,6 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
-import { call, setToken } from "@/lib/client";
+import { call, setToken, takeNext } from "@/lib/client";
 import { BROWSER_API } from "@/lib/api";
 import Logo from "./Logo";
 import { dash, marketingUrl } from "@/lib/routes";
@@ -41,7 +41,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
     try {
       const r = await call<{ access_token: string }>(`/auth/${mode}`, { body: login ? { email: f.email, password: f.password } : f });
       setToken(r.access_token);
-      window.location.href = dash("/");
+      window.location.href = takeNext() ?? dash("/");
     } catch (e) { setErr((e as Error).message); setBusy(false); lock.current = false; }
   }
 

@@ -7,6 +7,7 @@ import { dash, storefrontLabel, storefrontUrl } from "@/lib/routes";
 import { LAST_STORE, call, useLoad, useUser } from "@/lib/client";
 import { openCreateStore } from "@/components/CreateStoreDialog";
 import FirstStore from "@/components/FirstStore";
+import PendingInvites from "@/components/PendingInvites";
 
 function StoreCard({ s }: { s: MyStore }) {
   const brand = s.theme.primary ?? "#14183a";
@@ -58,7 +59,7 @@ export default function Stores() {
   }, [data]);
 
   if (!stay) return <Shell path="/"><PageLoading label="Opening your store…" /></Shell>;
-  if (data?.length === 0) return <Shell path="/"><FirstStore first={first} greet={greet} /></Shell>;
+  if (data?.length === 0) return <Shell path="/"><PendingInvites /><FirstStore first={first} greet={greet} /></Shell>;
   const loading = !data;
 
   return (
