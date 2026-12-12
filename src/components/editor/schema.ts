@@ -5,7 +5,7 @@
  */
 import type { MyStore } from "@/lib/api";
 import type { Design } from "@/lib/design";
-import type { SectionType } from "@/lib/pages";
+import type { PageDoc, PageKind, Section, SectionType } from "@/lib/pages";
 
 export type Field =
   | { key: string; label: string; kind: "text"; max: number; multiline?: boolean; inherit: (s: MyStore) => string; hint?: string }
@@ -72,3 +72,38 @@ export const SECTIONS: Record<SectionType, SectionDef> = {
 
 /** "Theme: Classic" style label for a choice field's empty value. */
 export const inheritLabel = (f: Extract<Field, { kind: "choice" }>, s: MyStore, d: Design) => `Theme default (${name(f.options, f.inherit(s, d)) || "none"})`;
+
+/* ---------------- page rules (same as KINDS in app/schemas/pages.py) ---------------- */
+
+export const MAX_SECTIONS = 40;
+export const PAGE_RULES: Record<PageKind, { allowed: SectionType[]; once: SectionType[]; required: SectionType[] }> = {
+  layout: { allowed: ["announcement", "header", "footer", "main"], once: ["main", "header", "footer"], required: ["main"] },
+  home: { allowed: ["banner", "products"], once: ["products"], required: ["products"] },
+};
+
+/** Why `type` can't be added to this page, or null if it can. */
+export function cannotAdd(kind: PageKind, type: SectionType, doc: PageDoc): string | null {
+  const r = PAGE_RULES[kind];
+  if (!r.allowed.includes(type)) return "Not on this page";
+  if (r.once.includes(type) && doc.sections.some((s) => s.type === type)) return "Already on the page";
+  if (doc.sections.length >= MAX_SECTIONS) return `A page can have up to ${MAX_SECTIONS} sections`;
+  return null;
+}
+export const canRemove = (kind: PageKind, s: Section) => !PAGE_RULES[kind].required.includes(s.type);
+export const canDuplicate = (kind: PageKind, s: Section, doc: PageDoc) => !cannotAdd(kind, s.type, doc);
+
+/** A fresh id that matches the server's pattern ^[a-z0-9_-]{1,24}$ and isn't used yet. */
+export function newId(type: SectionType, doc: PageDoc): string {
+  const used = new Set(doc.sections.map((s) => s.id));
+  for (;;) {
+    const id = `${type.slice(0, 12)}-${Math.random().toString(36).slice(2, 7)}`;
+    if (!used.has(id)) return id;
+  }
+}
+
+/** Which page a new section of this type goes on, for each group of the list. */
+export const GROUP_TYPES: Record<"top" | "home" | "bottom", { kind: PageKind; types: SectionType[] }> = {
+  top: { kind: "layout", types: ["announcement", "header"] },
+  home: { kind: "home", types: ["banner", "products"] },
+  bottom: { kind: "layout", types: ["announcement", "footer"] },
+};

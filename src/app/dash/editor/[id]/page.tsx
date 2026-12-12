@@ -4,12 +4,13 @@ import { useParams } from "next/navigation";
 import Logo from "@/components/Logo";
 import { Spinner } from "@/components/ui";
 import { PremiumTag } from "@/components/PlanSummary";
-import { Field, SECTIONS, inheritLabel } from "@/components/editor/schema";
+import { Field, GROUP_TYPES, SECTIONS, canDuplicate, canRemove, cannotAdd, inheritLabel, newId } from "@/components/editor/schema";
+import SectionList from "@/components/editor/SectionList";
 import { EDITOR_NS } from "@/components/storefront/EditorBridge";
 import { MyStore, mediaUrl } from "@/lib/api";
 import { call, getToken, setNext, uploadImage, useLoad } from "@/lib/client";
 import { Design, resolveDesign } from "@/lib/design";
-import { PageDoc, PageKind, Section } from "@/lib/pages";
+import { PageDoc, PageKind, Section, SectionType } from "@/lib/pages";
 import { dash, storefrontUrl } from "@/lib/routes";
 
 type PageState = { kind: PageKind; draft: PageDoc; published: PageDoc; version: number; published_at: string | null; customized: boolean; can_edit: boolean };
@@ -109,10 +110,47 @@ export default function SiteEditor() {
     }
   }, [save]);
 
-  const update = (kind: PageKind, sid: string, change: (s: Section) => Section) => {
-    setPages((cur) => cur && { ...cur, [kind]: { ...cur[kind], draft: { ...cur[kind].draft, sections: cur[kind].draft.sections.map((s) => (s.id === sid ? change(s) : s)) } } });
+  /** Change one page's section list; every edit goes through here and is autosaved. */
+  const mutate = (kind: PageKind, change: (list: Section[]) => Section[]) => {
+    setPages((cur) => cur && { ...cur, [kind]: { ...cur[kind], draft: { ...cur[kind].draft, sections: change(cur[kind].draft.sections) } } });
     setNotice(""); setError("");
     schedule(kind);
+  };
+  const update = (kind: PageKind, sid: string, change: (s: Section) => Section) => mutate(kind, (l) => l.map((s) => (s.id === sid ? change(s) : s)));
+  const move = (kind: PageKind, from: number, to: number) => mutate(kind, (l) => {
+    if (to < 0 || to >= l.length) return l;
+    const next = [...l]; const [item] = next.splice(from, 1); next.splice(to, 0, item); return next;
+  });
+  const addSection = (group: keyof typeof GROUP_TYPES, type: SectionType) => {
+    const kind = GROUP_TYPES[group].kind;
+    const doc = pagesRef.current![kind].draft;
+    const sid = newId(type, doc);
+    const fresh = { id: sid, type, settings: {} } as Section;
+    mutate(kind, (l) => {
+      const next = [...l];
+      const mainAt = next.findIndex((s) => s.type === "main");
+      const sel = next.findIndex((s) => s.id === selected);
+      // after the selected section when it's in the same group, otherwise at the end of the group
+      const inGroup = sel >= 0 && (kind === "home" || (group === "top" ? sel < mainAt : sel > mainAt));
+      const at = inGroup ? sel + 1 : group === "top" ? mainAt : next.length;
+      next.splice(at, 0, fresh);
+      return next;
+    });
+    setSelected(sid);
+  };
+  const duplicate = (kind: PageKind, sid: string) => {
+    const doc = pagesRef.current![kind].draft;
+    const src = doc.sections.find((s) => s.id === sid);
+    if (!src) return;
+    const copy = { ...structuredClone(src), id: newId(src.type, doc) } as Section;
+    mutate(kind, (l) => { const i = l.findIndex((s) => s.id === sid); const next = [...l]; next.splice(i + 1, 0, copy); return next; });
+    setSelected(copy.id);
+  };
+  const remove = (kind: PageKind, sid: string) => {
+    const s = pagesRef.current![kind].draft.sections.find((x) => x.id === sid);
+    if (!s || !window.confirm(`Remove the ${SECTIONS[s.type]?.label ?? "section"} section? You can't undo this yet. (Hiding it keeps its settings.)`)) return;
+    mutate(kind, (l) => l.filter((x) => x.id !== sid));
+    setSelected(null);
   };
 
   const publish = async () => {
@@ -195,29 +233,10 @@ export default function SiteEditor() {
       <div className="flex min-h-0 flex-1">
         {/* ---------- sections ---------- */}
         <nav className="w-64 shrink-0 overflow-y-auto border-r border-ink-200 bg-white p-3" aria-label="Sections">
-          {tree.map((g) => (
-            <div key={g.group} className="mb-4">
-              <p className="px-2 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-400">{g.group}</p>
-              <ul className="space-y-0.5">
-                {g.items.map(({ kind, s }) => {
-                  const def = SECTIONS[s.type];
-                  const nested = kind === "home";
-                  return (
-                    <li key={s.id}>
-                      <button onClick={() => pick(s.id)} aria-current={selected === s.id || undefined}
-                        className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm ${nested ? "pl-6" : ""} ${selected === s.id ? "bg-ink-900 text-white" : "hover:bg-ink-100"} ${s.hidden ? "opacity-50" : ""}`}>
-                        <span aria-hidden className="w-5 text-center">{def?.icon ?? "▫️"}</span>
-                        <span className="min-w-0 flex-1 truncate font-medium">{def?.label ?? s.type}</span>
-                        {s.hidden && <span className="text-[10px] font-semibold uppercase">Hidden</span>}
-                        {!s.hidden && !onPage.has(s.id) && s.type !== "main" && <span className="text-[10px] font-semibold uppercase opacity-60" title="Not showing: nothing to show yet">Empty</span>}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-          <p className="px-2 text-xs leading-relaxed text-ink-400">Click a section here or on the page to change it. Adding, moving and removing sections is coming next.</p>
+          <SectionList layout={pages.layout.draft.sections} home={pages.home.draft.sections} selected={selected} onPage={onPage} canEdit={canEdit}
+            onPick={pick} onMove={move} onToggle={(k, sid) => update(k, sid, (x) => ({ ...x, hidden: !x.hidden }))}
+            onAdd={addSection} cannotAdd={(g, t) => cannotAdd(GROUP_TYPES[g].kind, t, pages[GROUP_TYPES[g].kind].draft)} />
+          <p className="px-2 text-xs leading-relaxed text-ink-400">Drag sections to reorder them. Click one here or on the page to change it.</p>
         </nav>
 
         {/* ---------- preview ---------- */}
@@ -237,8 +256,23 @@ export default function SiteEditor() {
               <p className="mt-4 rounded-xl bg-ink-50 p-3 text-xs leading-relaxed">Changes save as a draft by themselves. Customers only see them after you press <b>Publish</b>.</p>
             </div>
           ) : (
-            <Inspector key={current.s.id} s={current.s} store={store} design={design} storeId={id} disabled={!canEdit}
-              onChange={(change) => update(current.kind, current.s.id, change)} />
+            <>
+              {canEdit && current.s.type !== "main" && (() => {
+                const list = pages[current.kind].draft.sections;
+                const i = list.findIndex((x) => x.id === current.s.id);
+                const btn = "rounded-lg px-2 py-1.5 text-xs font-semibold text-ink-600 hover:bg-ink-100 hover:text-ink-900 disabled:opacity-35 disabled:hover:bg-transparent";
+                return (
+                  <div className="flex flex-wrap items-center gap-1 border-b border-ink-100 px-3 py-2">
+                    <button className={btn} disabled={i <= 0} onClick={() => move(current.kind, i, i - 1)} aria-label="Move up">↑ Up</button>
+                    <button className={btn} disabled={i >= list.length - 1} onClick={() => move(current.kind, i, i + 1)} aria-label="Move down">↓ Down</button>
+                    <button className={btn} disabled={!canDuplicate(current.kind, current.s, pages[current.kind].draft)} onClick={() => duplicate(current.kind, current.s.id)}>Duplicate</button>
+                    <button className={`${btn} ml-auto !text-magenta-600 hover:!bg-magenta-600/10`} disabled={!canRemove(current.kind, current.s)} onClick={() => remove(current.kind, current.s.id)}>Remove</button>
+                  </div>
+                );
+              })()}
+              <Inspector key={current.s.id} s={current.s} store={store} design={design} storeId={id} disabled={!canEdit}
+                onChange={(change) => update(current.kind, current.s.id, change)} />
+            </>
           )}
         </aside>
       </div>
