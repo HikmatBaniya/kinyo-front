@@ -14,8 +14,8 @@ const PRESETS = [
   ["1", "Today"], ["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"],
   ["month", "This month"], ["last_month", "Last month"], ["year", "This year"], ["custom", "Custom dates…"],
 ]  as const;
-// ranges reaching further back than 30 days (custom too, which can)
-const OLDER = new Set<string>(["90", "last_month", "year", "custom"]);
+// ranges that always reach further back than 30 days (custom dates are checked by the server)
+const OLDER = new Set<string>(["90", "last_month", "year"]);
 type Preset = (typeof PRESETS)[number][0];
 type R = { range: Preset; from: string; to: string; compare: boolean };
 const DEFAULT: R = { range: "30", from: "", to: "", compare: true };
@@ -86,6 +86,8 @@ export default function AnalyticsPage() {
   const req = useRef(0);
   const plan = useStorePlan(id);
   const noHistory = locked(plan, "analytics_full"), noExport = locked(plan, "exports");
+  // a saved link or URL may point at a range the plan no longer covers
+  useEffect(() => { if (noHistory && OLDER.has(r.range)) setRState((cur) => ({ ...cur, range: DEFAULT.range })); }, [noHistory, r.range]);
 
   useEffect(() => { setRState(readR()); setReady(true); }, []);
   useEffect(() => { if (ready) writeR(r); }, [r, ready]);
@@ -121,7 +123,9 @@ export default function AnalyticsPage() {
       <PageHeader title="Analytics" sub={a ? `${span(a.from, a.to)}${a.days > 1 ? ` · ${a.days} days` : ""}` : undefined}>
         <div className="flex flex-wrap items-center gap-2">
           <Dropdown label="Time range" hideLabel align="right" highlight={false} className="w-[190px]"
-            value={r.range} onChange={(v) => setR({ range: v as Preset })} options={PRESETS.map(([value, label]) => ({ value, label: noHistory && OLDER.has(value) ? `${label} · premium` : label }))} />
+            value={r.range} onChange={(v) => setR({ range: v as Preset })} options={PRESETS.map(([value, label]) => noHistory && OLDER.has(value)
+              ? { value, label: `${label} · premium`, hint: "Upgrade under Billing", disabled: true }
+              : { value, label, hint: noHistory && value === "custom" ? "Within the last 30 days" : undefined })} />
           <Button variant="ghost" busy={exporting} onClick={exportXlsx} disabled={!a || !qs}>{!exporting && <DownloadIcon />}{exporting ? "Exporting…" : "Export"}{noExport && <PremiumTag />}</Button>
         </div>
       </PageHeader>

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
-export type Option<T extends string | number> = { value: T; label: string; hint?: string; count?: number };
+export type Option<T extends string | number> = { value: T; label: string; hint?: string; count?: number; disabled?: boolean };
 
 /**
  * Accessible custom select (button + listbox). Keyboard: Enter/Space/↓ opens, ↑↓ Home End move,
@@ -46,7 +46,7 @@ export default function Select<T extends string | number>({
   }, [open]);
 
   function openAt(i = index) { setActive(i); setOpen(true); }
-  function pick(i: number) { const o = options[i]; if (o) onChange(o.value); setOpen(false); btn.current?.focus(); }
+  function pick(i: number) { const o = options[i]; if (o?.disabled) return; if (o) onChange(o.value); setOpen(false); btn.current?.focus(); }
 
   function key(e: React.KeyboardEvent) {
     if (!open) {
@@ -89,9 +89,9 @@ export default function Select<T extends string | number>({
           {options.map((o, i) => {
             const sel = o.value === value;
             return (
-              <li key={String(o.value)} id={`${id}-o${i}`} data-i={i} role="option" aria-selected={sel}
+              <li key={String(o.value)} id={`${id}-o${i}`} data-i={i} role="option" aria-selected={sel} aria-disabled={o.disabled || undefined}
                 onMouseEnter={() => setActive(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(i)}
-                className={`flex cursor-pointer items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2 text-sm transition-colors ${i === active ? "bg-ink-50" : ""} ${sel ? "font-semibold text-ink-900" : "text-ink-700"}`}>
+                className={`flex items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2 text-sm transition-colors ${o.disabled ? "cursor-not-allowed text-ink-300" : `cursor-pointer ${sel ? "font-semibold text-ink-900" : "text-ink-700"}`} ${i === active && !o.disabled ? "bg-ink-50" : ""}`}>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{o.label}</span>
                   {o.hint && <span className="block text-xs font-normal text-ink-400">{o.hint}</span>}
