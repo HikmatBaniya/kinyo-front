@@ -9,6 +9,8 @@ import { marketingUrl } from "@/lib/routes";
 import { Store, mediaUrl, storefront } from "@/lib/api";
 import { Design, designVars, headingWeight, isTemplate, resolveDesign } from "@/lib/design";
 import { designFontClasses } from "@/lib/fonts";
+import { designFor, loadPage, storeFor } from "@/lib/pages";
+import SectionFrame from "@/components/storefront/SectionFrame";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +37,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getStoreCtx();
-  const live = await storefront<Store>("/store", ctx);
+  const [live, page] = await Promise.all([storefront<Store>("/store", ctx), loadPage("layout", ctx)]);
   if (!live) return <>{children}</>;
   // Template preview: shows the saved store with another template (and colour) on top. The saved customizations belong to the saved template, so only that template keeps them.
   const preview = await getPreview();
@@ -51,10 +53,18 @@ export default async function StoreLayout({ children }: { children: React.ReactN
     <CartProvider>
       {previewing ? <PreviewMode template={preview.template} color={preview.color} /> : <Tracker />}
       <div style={designVars(design, brand)} className={`sf flex min-h-screen flex-col overflow-x-clip ${designFontClasses(design)}`}>
-        {store.theme.tagline && <p className="px-4 py-2 text-center text-sm font-medium" style={t.announce === "dark" ? { background: "#0f1230", color: "#fff" } : { background: "var(--brand)", color: "var(--on-brand)" }}>{store.theme.tagline}</p>}
-        <Header store={store} design={design} />
-        <div className="mx-auto w-full max-w-6xl flex-1 px-5 py-8">{children}</div>
-        <Footer store={store} design={design} prefix={ctx.prefix} />
+        {page.sections.map((s) => {
+          if (s.hidden && s.type !== "main") return null;
+          let body: React.ReactNode = null;
+          if (s.type === "announcement") {
+            const text = s.settings?.text || store.theme.tagline;
+            const tone = s.settings?.tone || t.announce;
+            body = text ? <p className="px-4 py-2 text-center text-sm font-medium" style={tone === "dark" ? { background: "#0f1230", color: "#fff" } : { background: "var(--brand)", color: "var(--on-brand)" }}>{text}</p> : null;
+          } else if (s.type === "header") body = <Header store={storeFor(store, s)} design={designFor(design, s)} />;
+          else if (s.type === "main") body = <div className="mx-auto w-full max-w-6xl flex-1 px-5 py-8">{children}</div>;
+          else if (s.type === "footer") body = <Footer store={store} design={designFor(design, s)} prefix={ctx.prefix} />;
+          return body && <SectionFrame key={s.id} s={s}>{body}</SectionFrame>;
+        })}
       </div>
     </CartProvider>
     </StorePrefixProvider>

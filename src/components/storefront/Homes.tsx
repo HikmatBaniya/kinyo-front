@@ -1,6 +1,8 @@
 import { Product, Store, formatPrice, mediaUrl } from "@/lib/api";
 import { CardVariant, Design, GridVariant, headingFont, headingWeight, isSerif } from "@/lib/design";
 import ProductCard from "./Cards";
+import SectionFrame from "./SectionFrame";
+import { DEFAULT_PAGES, PageDoc, designFor, storeFor } from "@/lib/pages";
 
 type P = {
   store: Store; products: Product[]; q?: string; design: Design; prefix: string;
@@ -206,7 +208,24 @@ function StatementIntro({ store, products, q, design, prefix, toolbar, narrowed,
 
 const INTRO = { title: TitleIntro, featured: FeaturedIntro, block: BlockIntro, statement: StatementIntro } as const;
 
-export default function Home(props: P) {
-  const Intro = INTRO[props.design.sections.intro];
-  return <>{!props.q && !props.narrowed && <Banner store={props.store} design={props.design} />}<div id="products" className="scroll-mt-24"><Intro {...props} /></div></>;
+/** The home page, drawn section by section from its page document (defaults = the theme's own look). */
+export default function Home({ page = DEFAULT_PAGES.home, ...props }: P & { page?: PageDoc }) {
+  const plain = !props.q && !props.narrowed;
+  return (
+    <>
+      {page.sections.map((s) => {
+        if (s.hidden) return null;
+        if (s.type === "banner") {
+          const store = storeFor(props.store, s);
+          return plain && store.theme.banner_url ? <SectionFrame key={s.id} s={s}><Banner store={store} design={props.design} /></SectionFrame> : null;
+        }
+        if (s.type === "products") {
+          const design = designFor(props.design, s);
+          const Intro = INTRO[design.sections.intro];
+          return <SectionFrame key={s.id} s={s}><div id="products" className="scroll-mt-24"><Intro {...props} design={design} /></div></SectionFrame>;
+        }
+        return null; // a type this version doesn't know: skip it rather than break the page
+      })}
+    </>
+  );
 }
