@@ -14,7 +14,7 @@ export type Product = {
   created_at: string; updated_at: string | null;
 };
 export type ProductPage = { items: Product[]; total: number; counts: Record<ProductStatus | "all", number>; brands: string[]; tags: string[] };
-export type Collection = { id: string; title: string; slug: string };
+export type Collection = { id: string; title: string; slug: string; products?: number; published?: number };
 import type { DesignOverrides, TemplateId } from "./design";
 export type Template = TemplateId;
 export type FilterSettings = { enabled: boolean; category: boolean; price: boolean; stock: boolean; sale: boolean; sort: boolean };

@@ -268,7 +268,7 @@ export default function Shell({ children, storeId, path, title }: { children: Re
   );
   const section = (t: string) => <p className="px-3 pb-2 pt-6 text-[11px] font-bold uppercase tracking-[0.14em] text-ink-500">{t}</p>;
   const is = (seg: string) => inStore && here.endsWith(seg);
-  const pageName = title ?? (is("/orders") ? "Orders" : is("/analytics") ? "Analytics" : is("/products") ? "Products" : is("/customers") ? "Customers" : is("/team") ? "Team" : is("/brand") ? "Brand and theme" : is("/settings") ? "Settings" : is("/billing") ? "Billing" : storeId ? "Home" : here === "/admin" ? "Platform overview" : here === "/admin/stores" ? "Platform stores" : here === "/admin/plans" ? "Plans" : here === "/admin/users" ? "Users" : here === "/admin/activity" ? "Activity" : here === "/admin/settings" ? "Platform settings" : "All stores");
+  const pageName = title ?? (is("/orders") ? "Orders" : is("/analytics") ? "Analytics" : is("/products") ? "Products" : is("/categories") ? "Categories" : is("/customers") ? "Customers" : is("/team") ? "Team" : is("/brand") ? "Brand and theme" : is("/settings") ? "Settings" : is("/billing") ? "Billing" : storeId ? "Home" : here === "/admin" ? "Platform overview" : here === "/admin/stores" ? "Platform stores" : here === "/admin/plans" ? "Plans" : here === "/admin/users" ? "Users" : here === "/admin/activity" ? "Activity" : here === "/admin/settings" ? "Platform settings" : "All stores");
 
   // First visit with no store yet: a menu with nothing in it only distracts, so show a slim top bar
   // and give the onboarding the full width. The sidebar appears once the first store exists.
@@ -320,6 +320,7 @@ export default function Shell({ children, storeId, path, title }: { children: Re
                 <Item href={base} label="Home" icon="home" active={inStore && here === base} />
                 <Item href={`${base}/orders`} label="Orders" icon="orders" active={is("/orders")} badge={ov?.pending_orders} />
                 <Item href={`${base}/products`} label="Products" icon="box" active={is("/products")} />
+                <Item href={`${base}/categories`} label="Categories" icon="grid" active={is("/categories")} />
                 <Item href={`${base}/customers`} label="Customers" icon="customers" active={is("/customers")} />
                 <Item href={`${base}/analytics`} label="Analytics" icon="chart" active={is("/analytics")} />
               </div>

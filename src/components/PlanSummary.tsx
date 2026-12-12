@@ -5,7 +5,7 @@ const FEATURE_LABELS: Record<string, string> = {
   analytics_full: "Full analytics history",
   exports: "Excel exports",
   custom_design: "Advanced design",
-  collections: "Collections",
+  collections: "Categories",
   free_shipping: "Free shipping rule",
 };
 const LIMIT_LABELS: Record<string, string> = { products: "Products", staff: "Team members" };
