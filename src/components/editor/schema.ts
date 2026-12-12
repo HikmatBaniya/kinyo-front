@@ -11,7 +11,7 @@ export type Field =
   | { key: string; label: string; kind: "text"; max: number; multiline?: boolean; inherit?: (s: MyStore) => string; hint?: string; placeholder?: string }
   | { key: string; label: string; kind: "link"; hint?: string }
   | { key: string; label: string; kind: "video"; hint?: string }
-  | { key: string; label: string; kind: "choice"; options: [string, string][]; inherit?: (s: MyStore, d: Design) => string | undefined; default?: string; hint?: string }
+  | { key: string; label: string; kind: "choice"; options: [string, string][]; inherit?: (s: MyStore, d: Design) => string | undefined; default?: string; empty?: string; hint?: string }
   | { key: string; label: string; kind: "image"; inherit?: (s: MyStore) => string | null | undefined };
 
 export type SectionDef = { label: string; about: string; icon: string; canHide: boolean; fields: Field[] };
@@ -81,6 +81,7 @@ export const SECTIONS: Record<SectionType, SectionDef> = {
       { key: "button", label: "Button text", kind: "text", max: 30, hint: "Shown only with a link." },
       { key: "link", label: "Button link", kind: "link" },
       { key: "align", label: "Alignment", kind: "choice", options: ALIGN, default: "left" },
+      { key: "mobile_align", label: "Alignment on phones", kind: "choice", options: ALIGN, empty: "Same as above" },
       { key: "tone", label: "Background", kind: "choice", options: TONES, default: "plain" },
     ],
   },
@@ -103,6 +104,7 @@ export const SECTIONS: Record<SectionType, SectionDef> = {
     fields: [
       { key: "heading", label: "Heading", kind: "text", max: 120 },
       { key: "columns", label: "Columns", kind: "choice", options: [["2", "2"], ["3", "3"], ["4", "4"]], default: "3" },
+      { key: "mobile_columns", label: "Columns on phones", kind: "choice", options: [["1", "1"], ["2", "2"]], default: "2" },
       { key: "shape", label: "Photo shape", kind: "choice", options: [["square", "Square"], ["portrait", "Portrait"], ["landscape", "Landscape"]], default: "square" },
     ],
   },
@@ -183,7 +185,7 @@ export const STARTER: Partial<Record<SectionType, { settings?: Record<string, un
 
 /** Label for a choice field's empty value: the theme's choice, or the section's own default. */
 export const inheritLabel = (f: Extract<Field, { kind: "choice" }>, s: MyStore, d: Design) =>
-  f.inherit ? `Theme default (${name(f.options, f.inherit(s, d)) || "none"})` : `Default (${name(f.options, f.default) || "none"})`;
+  f.empty ? f.empty : f.inherit ? `Theme default (${name(f.options, f.inherit(s, d)) || "none"})` : `Default (${name(f.options, f.default) || "none"})`;
 
 /* ---------------- page rules (same as KINDS in app/schemas/pages.py) ---------------- */
 

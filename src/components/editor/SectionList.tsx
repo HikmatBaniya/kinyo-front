@@ -100,6 +100,7 @@ function Item({ row, selected, onPage, canEdit, nested, nestedHint, dragging, dr
           <span aria-hidden className="w-5 text-center">{def?.icon ?? "▫️"}</span>
           <span className="min-w-0 flex-1 truncate font-medium">{def?.label ?? s.type}
             {detail(s) && <span className={`ml-1.5 font-normal ${on ? "text-white/60" : "text-ink-400"}`}>{detail(s)}</span>}</span>
+          {!s.hidden && s.show_on && <span title={s.show_on === "mobile" ? "Phones only" : "Computers only"} aria-label={s.show_on === "mobile" ? "Phones only" : "Computers only"} className="text-xs">{s.show_on === "mobile" ? "📱" : "🖥"}</span>}
           {s.hidden ? <span className="text-[10px] font-semibold uppercase">Hidden</span>
             : !onPage.has(s.id) && s.type !== "main" && <span className="text-[10px] font-semibold uppercase opacity-60" title="Not showing: nothing to show yet">Empty</span>}
           {nestedHint && <span className="text-[10px] font-semibold uppercase opacity-50">Fixed</span>}

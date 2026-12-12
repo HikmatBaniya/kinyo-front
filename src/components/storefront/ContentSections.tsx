@@ -58,12 +58,15 @@ function Shell({ tone = "plain", design, children, className = "" }: { tone?: To
 export function RichText({ s, design, prefix }: Props<"rich_text">) {
   const o = s.settings ?? {};
   if (!o.heading && !o.body) return null;
-  const center = o.align === "center";
+  // Phones can have their own alignment; computers use the main one.
+  const desk = o.align ?? "left";
+  const phone = o.mobile_align ?? desk;
+  const align = `${phone === "center" ? "mx-auto text-center" : "text-left"} ${desk === "center" ? "sm:mx-auto sm:text-center" : "sm:mx-0 sm:text-left"}`;
   const brand = o.tone === "brand";
   return (
     <Shell tone={o.tone} design={design}>
-      <div className={`max-w-3xl ${center ? "mx-auto text-center" : ""}`}>
-        <Heading text={o.heading} design={design} center={center} onBrand={brand} />
+      <div className={`max-w-3xl ${align}`}>
+        <Heading text={o.heading} design={design} onBrand={brand} />
         <Paragraphs text={o.body} className={`${o.heading ? "mt-4" : ""} text-base sm:text-lg ${TONE[o.tone ?? "plain"].muted}`} />
         <Button label={o.button} link={o.link} prefix={prefix} onBrand={brand} />
       </div>
@@ -93,7 +96,7 @@ export function ImageText({ s, design, prefix }: Props<"image_text">) {
   );
 }
 
-const COLS = { "2": "grid-cols-2", "3": "grid-cols-2 sm:grid-cols-3", "4": "grid-cols-2 sm:grid-cols-4" } as const;
+const COLS = { "2": "sm:grid-cols-2", "3": "sm:grid-cols-3", "4": "sm:grid-cols-4" } as const;
 const SHAPE = { square: "aspect-square", portrait: "aspect-[4/5]", landscape: "aspect-[4/3]" } as const;
 
 export function Gallery({ s, design, prefix }: Props<"gallery">) {
@@ -103,7 +106,7 @@ export function Gallery({ s, design, prefix }: Props<"gallery">) {
   return (
     <Shell design={design}>
       {o.heading && <div className="mb-6"><Heading text={o.heading} design={design} small /></div>}
-      <ul className={`grid gap-3 sm:gap-4 ${COLS[o.columns ?? "3"]}`}>
+      <ul className={`grid gap-3 sm:gap-4 ${o.mobile_columns === "1" ? "grid-cols-1" : "grid-cols-2"} ${COLS[o.columns ?? "3"]}`}>
         {items.map((b) => {
           const st = b.settings!;
           const body = (

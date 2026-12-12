@@ -297,7 +297,7 @@ export default function SiteEditor() {
                   </div>
                 );
               })()}
-              <Inspector key={current.s.id} s={current.s} store={store} design={design} storeId={id} disabled={!canEdit}
+              <Inspector key={current.s.id} s={current.s} store={store} design={design} storeId={id} disabled={!canEdit} device={device}
                 onChange={(change) => update(current.kind, current.s.id, change)} />
             </>
           )}
@@ -312,8 +312,8 @@ function Center({ children }: { children: React.ReactNode }) {
 }
 
 /* ---------------- settings panel ---------------- */
-function Inspector({ s, store, design, storeId, disabled, onChange }: {
-  s: Section; store: MyStore; design: Design; storeId: string; disabled: boolean; onChange: (c: (s: Section) => Section) => void;
+function Inspector({ s, store, design, storeId, disabled, device, onChange }: {
+  s: Section; store: MyStore; design: Design; storeId: string; disabled: boolean; device: "desktop" | "mobile"; onChange: (c: (s: Section) => Section) => void;
 }) {
   const def = SECTIONS[s.type];
   const settings = (s.settings ?? {}) as Record<string, string | null | undefined>;
@@ -332,6 +332,22 @@ function Inspector({ s, store, design, storeId, disabled, onChange }: {
             <input type="checkbox" className="h-4 w-4 accent-ink-900" checked={!s.hidden} disabled={disabled}
               onChange={(e) => onChange((cur) => ({ ...cur, hidden: !e.target.checked }))} />
           </label>
+        )}
+        {def.canHide && !s.hidden && (
+          <div className="mt-3">
+            <span className="mb-1.5 block text-xs font-semibold text-ink-600">Show on</span>
+            <div role="radiogroup" aria-label="Show on" className="grid grid-cols-3 gap-1 rounded-xl bg-ink-100 p-1">
+              {([[null, "All screens"], ["desktop", "Computers"], ["mobile", "Phones"]] as const).map(([v, t]) => (
+                <button key={t} type="button" role="radio" aria-checked={(s.show_on ?? null) === v} disabled={disabled}
+                  onClick={() => onChange((cur) => ({ ...cur, show_on: v }) as Section)}
+                  className={`rounded-lg px-2 py-1.5 text-xs font-semibold ${(s.show_on ?? null) === v ? "bg-white shadow-sm" : "text-ink-500 hover:text-ink-900"}`}>{t}</button>
+              ))}
+            </div>
+            {s.show_on && <span className="mt-1.5 block text-xs text-ink-500">{s.show_on === "desktop" ? "Hidden on phones (screens under 768px wide)." : "Only on phones (screens under 768px wide)."}</span>}
+            {s.show_on && s.show_on !== device && (
+              <span className="mt-1.5 block rounded-lg bg-marigold-100 px-2 py-1.5 text-xs text-ink-800">Not visible in the {device === "mobile" ? "phone" : "desktop"} preview. Switch to {s.show_on === "mobile" ? "Phone" : "Desktop"} at the top to see it.</span>
+            )}
+          </div>
         )}
       </div>
       {def.fields.length > 0 && (

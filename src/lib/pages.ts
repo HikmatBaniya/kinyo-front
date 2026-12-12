@@ -20,9 +20,9 @@ export type SectionSettings = {
     layout?: Opt<BannerLayout>; height?: Opt<BannerHeight>; align?: Opt<"left" | "center">; shade?: Opt<"dark" | "light" | "none">;
   };
   products: { intro?: Opt<Design["sections"]["intro"]>; card?: Opt<Design["sections"]["card"]>; grid?: Opt<Design["sections"]["grid"]> };
-  rich_text: { heading?: Opt<string>; body?: Opt<string>; button?: Opt<string>; link?: Opt<string>; align?: Opt<"left" | "center">; tone?: Opt<Tone> };
+  rich_text: { heading?: Opt<string>; body?: Opt<string>; button?: Opt<string>; link?: Opt<string>; align?: Opt<"left" | "center">; mobile_align?: Opt<"left" | "center">; tone?: Opt<Tone> };
   image_text: { image_url?: Opt<string>; heading?: Opt<string>; body?: Opt<string>; button?: Opt<string>; link?: Opt<string>; image_side?: Opt<"left" | "right">; tone?: Opt<Tone> };
-  gallery: { heading?: Opt<string>; columns?: Opt<"2" | "3" | "4">; shape?: Opt<"square" | "portrait" | "landscape"> };
+  gallery: { heading?: Opt<string>; columns?: Opt<"2" | "3" | "4">; mobile_columns?: Opt<"1" | "2">; shape?: Opt<"square" | "portrait" | "landscape"> };
   testimonials: { heading?: Opt<string>; tone?: Opt<Tone> };
   faq: { heading?: Opt<string>; tone?: Opt<Tone> };
   video: { heading?: Opt<string>; url?: Opt<string>; caption?: Opt<string> };
@@ -43,7 +43,9 @@ export const BLOCKS: Partial<Record<SectionType, { type: BlockType; max: number 
   gallery: { type: "image", max: 12 }, testimonials: { type: "quote", max: 12 }, faq: { type: "question", max: 20 },
 };
 export type SectionType = keyof SectionSettings;
-export type Section<T extends SectionType = SectionType> = { [K in T]: { id: string; type: K; hidden?: boolean; settings?: SectionSettings[K]; blocks?: Block[] } }[T];
+export type Section<T extends SectionType = SectionType> = { [K in T]: { id: string; type: K; hidden?: boolean; show_on?: Device | null; settings?: SectionSettings[K]; blocks?: Block[] } }[T];
+/** Where a section shows: null = every screen. Phones are below 768px wide. */
+export type Device = "desktop" | "mobile";
 export type PageKind = "layout" | "home";
 /** Site-wide look set in the site editor (layout page only). Empty values follow Brand and theme. */
 export type PageStyles = { primary?: string | null; tokens?: Partial<Record<keyof import("./design").Tokens, string | number | null>> };
