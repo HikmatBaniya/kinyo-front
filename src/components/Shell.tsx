@@ -235,6 +235,10 @@ export default function Shell({ children, storeId, path, title }: { children: Re
   const navId = storeId ?? (stores?.find((s) => s.id === lastId) ?? stores?.[0])?.id;
   const { data: ov } = useLoad(() => (navId ? call<Overview>("/store/overview", { storeId: navId }) : Promise.resolve(null)), [navId]);
   const [open, setOpen] = useState(false);
+  // Superadmins outside a store get the platform menu instead of one store's internals.
+  const platformView = !!user?.is_platform_admin && !storeId;
+  const { data: adminStores } = useLoad(() => (platformView ? call<{ status: string }[]>("/admin/stores?status=pending") : Promise.resolve(null)), [platformView]);
+  const pendingStores = adminStores?.length;
   if (!user) return <ShellSkeleton />;
 
   const store = stores?.find((s) => s.id === storeId);
@@ -253,7 +257,7 @@ export default function Shell({ children, storeId, path, title }: { children: Re
   );
   const section = (t: string) => <p className="px-3 pb-2 pt-6 text-[11px] font-bold uppercase tracking-[0.14em] text-ink-500">{t}</p>;
   const is = (seg: string) => inStore && here.endsWith(seg);
-  const pageName = title ?? (is("/orders") ? "Orders" : is("/analytics") ? "Analytics" : is("/products") ? "Products" : is("/customers") ? "Customers" : is("/team") ? "Team" : is("/brand") ? "Brand and theme" : is("/settings") ? "Settings" : storeId ? "Home" : here === "/admin" ? "Platform" : "All stores");
+  const pageName = title ?? (is("/orders") ? "Orders" : is("/analytics") ? "Analytics" : is("/products") ? "Products" : is("/customers") ? "Customers" : is("/team") ? "Team" : is("/brand") ? "Brand and theme" : is("/settings") ? "Settings" : storeId ? "Home" : here === "/admin" ? "Platform overview" : here === "/admin/stores" ? "Platform stores" : "All stores");
 
   // First visit with no store yet: a menu with nothing in it only distracts, so show a slim top bar
   // and give the onboarding the full width. The sidebar appears once the first store exists.
@@ -283,6 +287,16 @@ export default function Shell({ children, storeId, path, title }: { children: Re
       <aside className={`fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col bg-ink-900 shadow-xl transition-transform duration-200 motion-reduce:transition-none lg:relative lg:z-auto lg:h-full lg:w-[256px] lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? "translate-x-0" : "invisible -translate-x-full lg:visible"}`}>
         <div className="relative flex h-16 items-center px-5"><a href={dash("/")}><Logo light /></a></div>
         <nav onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }} className="relative flex-1 overflow-y-auto px-3 pb-4">
+          {platformView ? (
+            <>
+              {section("Platform")}
+              <div className="space-y-0.5">
+                <Item href={dash("/admin")} label="Overview" icon="chart" active={here === "/admin"} />
+                <Item href={dash("/admin/stores")} label="Stores" icon="stores" active={here === "/admin/stores"} badge={pendingStores} />
+              </div>
+              {!!stores?.length && <>{section("Your stores")}<Switcher stores={stores} current={store} /></>}
+            </>
+          ) : <>
           {!stores ? <NavSkeleton /> : stores.length > 0 && <Switcher stores={stores} current={store} />}
           {!stores ? null : navId ? (
             <>
@@ -304,7 +318,8 @@ export default function Shell({ children, storeId, path, title }: { children: Re
           ) : (
             <Item href={dash("/?all")} label="All stores" icon="stores" active={here === "/"} />
           )}
-          {user.is_platform_admin && <>{section("Platform")}<Item href={dash("/admin")} label="All stores on Kinyo" icon="shield" active={here === "/admin"} /></>}
+          {user.is_platform_admin && <>{section("Platform")}<Item href={dash("/admin")} label="Platform console" icon="shield" active={false} /></>}
+          </>}
         </nav>
         <div className="relative m-3 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-2.5">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-marigold-500 text-xs font-extrabold text-ink-950">{initials}</span>
@@ -317,9 +332,9 @@ export default function Shell({ children, storeId, path, title }: { children: Re
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-ink-200/70 bg-ink-50 px-4 sm:px-5 lg:px-8">
           <button className="rounded-md p-1.5 text-ink-700 hover:bg-ink-100 lg:hidden" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}><Icon d={I.menu} s={22} /></button>
           <p className="hidden shrink-0 font-display text-lg font-bold md:block">{pageName}</p>
-          <div className="flex flex-1 justify-end gap-2 md:justify-center">{navId && <Search storeId={navId} />}</div>
+          <div className="flex flex-1 justify-end gap-2 md:justify-center">{navId && !platformView && <Search storeId={navId} />}</div>
           <div className="flex shrink-0 items-center gap-2">
-            {navId && <Bell storeId={navId} count={ov?.pending_orders ?? 0} />}
+            {navId && !platformView && <Bell storeId={navId} count={ov?.pending_orders ?? 0} />}
             {store?.status === "active" && (
               <a href={storefrontUrl(store.slug)} target="_blank" rel="noreferrer" title="View storefront" className="hidden h-10 items-center gap-2 rounded-xl border border-ink-200 bg-white px-3.5 text-sm font-semibold shadow-sm transition hover:border-ink-300 hover:shadow sm:inline-flex"><span className="pulse-dot h-1.5 w-1.5 rounded-full bg-leaf-600" /><span className="hidden xl:inline">View storefront</span><Icon d={I.ext} s={14} /></a>
             )}

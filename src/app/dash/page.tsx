@@ -50,15 +50,17 @@ export default function Stores() {
   // "?all" keeps this page reachable from the store switcher.
   const [stay, setStay] = useState(true);
   useEffect(() => {
-    if (!data?.length) return;
     if (new URLSearchParams(window.location.search).has("all")) return;
+    // Superadmins land on the platform console; their own stores stay one click away.
+    if (user?.is_platform_admin) { setStay(false); window.location.replace(dash("/admin")); return; }
+    if (!data?.length) return;
     setStay(false);
     const last = localStorage.getItem(LAST_STORE);
     const pick = data.find((s) => s.id === last) ?? data[0];
     window.location.replace(dash(`/store/${pick.id}`));
-  }, [data]);
+  }, [data, user]);
 
-  if (!stay) return <Shell path="/"><PageLoading label="Opening your store…" /></Shell>;
+  if (!stay) return <Shell path="/"><PageLoading label={user?.is_platform_admin ? "Opening the platform console…" : "Opening your store…"} /></Shell>;
   if (data?.length === 0) return <Shell path="/"><PendingInvites /><FirstStore first={first} greet={greet} /></Shell>;
   const loading = !data;
 
