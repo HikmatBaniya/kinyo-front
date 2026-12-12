@@ -91,6 +91,11 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
               <input type={show ? "text" : "password"} required minLength={8} value={f.password} onChange={set("password")}
                 autoComplete={login ? "current-password" : "new-password"} placeholder={login ? "Your password" : "At least 8 characters"} className="field pr-14" />
             </Field>
+            {login && (
+              <p className="-mt-1 text-right">
+                <a href={dash(`/forgot-password${f.email ? `?email=${encodeURIComponent(f.email)}` : ""}`)} className="text-sm font-semibold text-ink-600 underline-offset-4 hover:text-ink-900 hover:underline">Forgot password?</a>
+              </p>
+            )}
 
             {!login && (
               <div aria-live="polite">
@@ -211,7 +216,7 @@ function RegisterVisual({ first, filled }: { first: string; filled: { name: bool
   );
 }
 
-function Field({ label, icon, right, children }: { label: string; icon: "user" | "mail" | "lock"; right?: React.ReactNode; children: React.ReactNode }) {
+export function Field({ label, icon, right, children }: { label: string; icon: "user" | "mail" | "lock"; right?: React.ReactNode; children: React.ReactNode }) {
   const paths = {
     user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
     mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></>,
@@ -229,7 +234,7 @@ function Field({ label, icon, right, children }: { label: string; icon: "user" |
   );
 }
 
-function passwordStrength(p: string) {
+export function passwordStrength(p: string) {
   let score = 0;
   if (p.length >= 8) score++;
   if (p.length >= 12) score++;

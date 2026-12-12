@@ -6,6 +6,8 @@ import { Badge, Button, PageHeader, Skel } from "@/components/ui";
 import { MyStore } from "@/lib/api";
 import { LAST_STORE, call, useBusy, useLoad } from "@/lib/client";
 import { dash, storefrontLabel, storefrontUrl } from "@/lib/routes";
+import { PremiumTag } from "@/components/PlanSummary";
+import { locked, useStorePlan } from "@/lib/plans";
 
 type Form = { name: string; fee: string; free: string };
 const fromStore = (s: MyStore): Form => ({ name: s.name, fee: String(Number(s.shipping_fee)), free: s.free_shipping_over ? String(Number(s.free_shipping_over)) : "" });
@@ -22,6 +24,8 @@ export default function Settings() {
   const [copied, setCopied] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [busy, run] = useBusy();
+  const plan = useStorePlan(id);
+  const noFree = locked(plan, "free_shipping");
 
   useEffect(() => { if (store) { const v = fromStore(store); setF(v); setSaved(v); } }, [store]);
   const dirty = useMemo(() => !!f && !!saved && JSON.stringify(f) !== JSON.stringify(saved), [f, saved]);
@@ -93,8 +97,9 @@ export default function Settings() {
             <Row label="Delivery charge" hint="Added to every order at checkout.">
               <Money value={f.fee} onChange={set("fee")} />
             </Row>
-            <Row label="Free delivery over" hint="Leave empty to always charge delivery.">
-              <Money value={f.free} onChange={set("free")} placeholder="No free delivery" />
+            <Row label="Free delivery over" hint={noFree ? "Not part of your plan (see Billing). You can still clear an amount you set before." : "Leave empty to always charge delivery."}>
+              {noFree && <span className="mb-1.5 block"><PremiumTag /></span>}
+              <Money value={f.free} onChange={set("free")} placeholder="No free delivery" disabled={noFree && !f.free} />
             </Row>
           </Group>
         </fieldset>
@@ -142,11 +147,11 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
   );
 }
 
-function Money({ value, onChange, placeholder }: { value: string; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void; placeholder?: string }) {
+function Money({ value, onChange, placeholder, disabled }: { value: string; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void; placeholder?: string; disabled?: boolean }) {
   return (
     <div className="relative">
       <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-ink-400">Rs.</span>
-      <input type="number" min="0" step="0.01" inputMode="decimal" value={value} onChange={onChange} placeholder={placeholder ?? "0"} className={`${field} tnum pl-11`} />
+      <input type="number" min="0" step="0.01" inputMode="decimal" value={value} onChange={onChange} placeholder={placeholder ?? "0"} disabled={disabled} className={`${field} tnum pl-11`} />
     </div>
   );
 }

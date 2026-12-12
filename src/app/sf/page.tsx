@@ -1,10 +1,11 @@
 import { Suspense } from "react";
-import { getStoreCtx } from "@/lib/server";
+import { getDraftToken, getStoreCtx } from "@/lib/server";
 import Home from "@/components/storefront/Homes";
 import FilterBar from "@/components/storefront/FilterBar";
 import { visibleFilters } from "@/lib/filters";
 import { DEFAULT_FILTERS, Facets, Product, Store, storefront } from "@/lib/api";
 import { resolveDesign } from "@/lib/design";
+import { loadPage } from "@/lib/pages";
 
 type Search = { q?: string; category?: string; min?: string; max?: string; stock?: string; sale?: string; sort?: string };
 const SORTS = ["featured", "newest", "price_asc", "price_desc"];
@@ -31,9 +32,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   if (settings.enabled && settings.sort && sp.sort && SORTS.includes(sp.sort)) p.set("sort", sp.sort);
   p.set("limit", "60");
 
-  const [products, facets] = await Promise.all([
+  const [products, facets, page] = await Promise.all([
     storefront<Product[]>(`/products?${p}`, ctx),
     settings.enabled ? storefront<Facets>(`/facets${filterQs ? `?${filterQs}` : ""}`, ctx) : Promise.resolve(null),
+    loadPage("home", ctx, await getDraftToken()),
   ]);
   if (!products) return <p className="py-24 text-center text-ink-500">Store not found.</p>;
 
@@ -42,5 +44,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   const show = facets && Object.values(visibleFilters(settings, facets)).some(Boolean);
   const toolbar = show ? <Suspense><FilterBar settings={settings} facets={facets} currency={store.currency} shape={design.tokens.controls} /></Suspense> : undefined;
 
-  return <Home store={store} products={products} q={sp.q} design={design} prefix={ctx.prefix} toolbar={toolbar} narrowed={narrowed} total={facets?.total} />;
+  return <Home page={page} store={store} products={products} q={sp.q} design={design} prefix={ctx.prefix} toolbar={toolbar} narrowed={narrowed} total={facets?.total} />;
 }

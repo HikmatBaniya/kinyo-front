@@ -14,14 +14,16 @@ export type Product = {
   created_at: string; updated_at: string | null;
 };
 export type ProductPage = { items: Product[]; total: number; counts: Record<ProductStatus | "all", number>; brands: string[]; tags: string[] };
-export type Collection = { id: string; title: string; slug: string };
+export type Collection = { id: string; title: string; slug: string; products?: number; published?: number };
 import type { DesignOverrides, TemplateId } from "./design";
 export type Template = TemplateId;
 export type FilterSettings = { enabled: boolean; category: boolean; price: boolean; stock: boolean; sale: boolean; sort: boolean };
 export const DEFAULT_FILTERS: FilterSettings = { enabled: false, category: true, price: true, stock: true, sale: true, sort: true };
 export type Facets = { total: number; total_all: number; collections: { slug: string; title: string; count: number }[]; price_min: string | null; price_max: string | null; on_sale_count: number; in_stock_count: number };
 export type HeaderDisplay = "both" | "logo" | "name";
-export type Theme = { design?: DesignOverrides; header?: HeaderDisplay; filters?: Partial<FilterSettings>; template?: Template; primary?: string; tagline?: string; banner_url?: string | null; banner_title?: string; banner_subtitle?: string; banner_cta?: string };
+export type Theme = { design?: DesignOverrides; header?: HeaderDisplay; filters?: Partial<FilterSettings>; template?: Template; primary?: string; tagline?: string; banner_url?: string | null; banner_title?: string; banner_subtitle?: string; banner_cta?: string; banner_layout?: BannerLayout; banner_height?: BannerHeight; banner_align?: "left" | "center"; banner_shade?: "dark" | "light" | "none" };
+export type BannerLayout = "card" | "full" | "split" | "below";
+export type BannerHeight = "short" | "medium" | "tall";
 export type Store = { id: string; name: string; slug: string; status: "pending" | "active" | "suspended"; currency: string; theme: Theme; logo_url: string | null; shipping_fee: string; free_shipping_over: string | null };
 export type MyStore = Store & { role: "owner" | "manager" | "staff" };
 export type CartLine = { variant_id: string; product_title: string; product_slug: string; variant_title: string; image: string | null; unit_price: string; quantity: number; line_total: string; available: number | null; ok: boolean };
@@ -39,7 +41,10 @@ export type Invitation = {
   last_sent_at: string | null; send_count: number; email_error: string | null; invited_by_name: string | null; link: string | null;
 };
 export type AddMemberResult = { kind: "added" | "invited"; member: Member | null; invitation: Invitation | null; email_sent: boolean };
-export type User = { id: string; email: string; full_name: string; is_platform_admin: boolean };
+export type User = {
+  id: string; email: string; full_name: string; is_platform_admin: boolean;
+  avatar_url: string | null; has_password: boolean; google_linked: boolean; password_changed_at: string | null; created_at: string | null;
+};
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }

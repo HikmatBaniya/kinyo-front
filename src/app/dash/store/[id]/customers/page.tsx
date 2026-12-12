@@ -8,6 +8,8 @@ import { Avatar, Button, Empty, PageHeader, Panel, Skel, StatTiles } from "@/com
 import { Customer, CustomerDetail, CustomerPage, CustomerSegment, formatPrice, mediaUrl } from "@/lib/api";
 import { call, download } from "@/lib/client";
 import { dash } from "@/lib/routes";
+import { PremiumTag } from "@/components/PlanSummary";
+import { locked, useStorePlan } from "@/lib/plans";
 
 type Seg = "all" | CustomerSegment;
 type Q = { q: string; segment: Seg; city: string; min: string; max: string; sort: string; page: number; size: number };
@@ -58,6 +60,7 @@ function Tags({ c }: { c: Customer }) {
 
 export default function Customers() {
   const id = useStoreId();
+  const noExport = locked(useStorePlan(id), "exports");
   const [q, setQState] = useState<Q>(DEFAULTS);
   const [search, setSearch] = useState("");
   const [ready, setReady] = useState(false);
@@ -137,8 +140,8 @@ export default function Customers() {
   return (
     <>
       <PageHeader title="Customers" sub={s ? `${s.customers} ${s.customers === 1 ? "customer" : "customers"}, grouped by phone number` : undefined}>
-        <Button variant="ghost" busy={exporting} onClick={exportXlsx} disabled={!total}>
-          {!exporting && <DownloadIcon />}{exporting ? "Exporting…" : filtered ? `Export ${total} to Excel` : "Export to Excel"}
+        <Button variant="ghost" busy={exporting} onClick={exportXlsx} disabled={!total || noExport} title={noExport ? "Excel exports are part of the premium plans. See Billing." : undefined}>
+          {!exporting && <DownloadIcon />}{exporting ? "Exporting…" : filtered ? `Export ${total} to Excel` : "Export to Excel"}{noExport && <PremiumTag />}
         </Button>
       </PageHeader>
 
