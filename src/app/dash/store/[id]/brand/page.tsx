@@ -11,6 +11,7 @@ import { Design, DesignOverrides, GROUPS, Group, IMAGE, TEMPLATES, TEMPLATE_IDS,
 import { allFontClasses } from "@/lib/fonts";
 import { PremiumTag } from "@/components/PlanSummary";
 import { locked, useStorePlan } from "@/lib/plans";
+import type { PageStyles } from "@/lib/pages";
 
 const swatches = ["#14183a", "#b8145a", "#1f7a4d", "#c2410c", "#0e5a8a", "#6d28d9", "#a16207", "#0f766e"];
 const groups = Object.keys(GROUPS) as Group[];
@@ -60,6 +61,9 @@ export default function Brand() {
   const logoColours = useLogoColours(f?.logo ?? null);
   // The store's own product photos, so template sketches show this shop rather than stock squares.
   const { data: products } = useLoad(() => call<ProductPage>("/store/products/page?status=published&limit=8", { storeId: id }));
+  // Site styles published from the site editor sit on top of this page's colours and fonts.
+  const { data: layoutPage } = useLoad(() => call<{ published: { styles?: PageStyles | null } | null }>("/store/pages/layout", { storeId: id }));
+  const siteStyles = layoutPage?.published?.styles;
   const photos = useMemo(() => (products?.items ?? []).map((p) => p.images[0]).filter(Boolean).map(mediaUrl), [products]);
 
   useEffect(() => { if (store) { const v = fromStore(store); setF(v); setSaved(v); } }, [store]);
@@ -110,6 +114,12 @@ export default function Brand() {
         </a>
         {canEdit && <Button variant="accent" busy={busy} disabled={!dirty} onClick={save}>{busy ? "Saving…" : dirty ? "Save changes" : "Saved"}</Button>}
       </PageHeader>
+      {siteStyles && (
+        <p className="mb-4 rounded-xl border border-marigold-600/30 bg-marigold-100 px-4 py-3 text-sm text-ink-800">
+          Your site editor has its own <b>Site styles</b>, which replace some of the colours, fonts and shapes set here.
+          {" "}<a href={dash(`/editor/${id}`)} className="font-semibold underline">Change them in the site editor</a>.
+        </p>
+      )}
       <ErrorText>{err}</ErrorText>
       {msg && <p role="status" className="mb-4 rounded-xl bg-leaf-100 px-3 py-2 text-sm text-leaf-600">{msg}</p>}
       {!canEdit && <p className="mb-4 rounded-xl bg-ink-100 px-3.5 py-2.5 text-sm text-ink-600">Only the store owner can change the brand. You can look around.</p>}

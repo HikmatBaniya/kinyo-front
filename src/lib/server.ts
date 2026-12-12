@@ -4,7 +4,8 @@ import { headers } from "next/headers";
 export async function getStoreCtx() {
   const h = await headers();
   const slug = h.get("x-store-slug");
-  return { slug, host: h.get("x-store-host") ?? "", prefix: slug ? `/s/${slug}` : "" };
+  // The site editor's preview token rides along, so the draft styles show on every page of the preview.
+  return { slug, host: h.get("x-store-host") ?? "", prefix: slug ? `/s/${slug}` : "", draft: h.get("x-page-draft") };
 }
 /** Template preview requested by the dashboard (see middleware), or null. */
 export async function getPreview(): Promise<{ template: string; color: string | null } | null> {

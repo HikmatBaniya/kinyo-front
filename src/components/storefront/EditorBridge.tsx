@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 /**
  * Runs inside the site editor's preview frame (only when the page was opened with a draft token).
  *
- * Talks to the editor with postMessage:
+ * Talks to the editor with postMessage (frame → editor also sends `key` {action: "undo" | "redo"}):
  *   frame → editor  { ns, type: "ready", sections: [{ id, type }] }   sections now on the page
  *                   { ns, type: "select", id }                        a section was clicked
  *   editor → frame  { ns, type: "select", id, scroll }                 outline this section
@@ -93,6 +93,16 @@ export default function EditorBridge() {
     let t = 0;
     const observer = new MutationObserver(() => { clearTimeout(t); t = window.setTimeout(() => { redraw(); announce(); }, 60); });
     observer.observe(document.body, { childList: true, subtree: true });
+    // Undo and redo still work after clicking in the preview (focus is then inside this frame).
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      const k = e.key.toLowerCase();
+      const action = k === "z" && !e.shiftKey ? "undo" : (k === "z" && e.shiftKey) || k === "y" ? "redo" : null;
+      if (action) { e.preventDefault(); post({ type: "key", action }); }
+    };
+    document.addEventListener("keydown", onKey, true);
     document.addEventListener("mousemove", onMove, true);
     document.addEventListener("mouseleave", onLeave);
     document.addEventListener("click", onClick, true);
@@ -103,6 +113,7 @@ export default function EditorBridge() {
     announce();
     return () => {
       observer.disconnect(); clearTimeout(t);
+      document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("mousemove", onMove, true);
       document.removeEventListener("mouseleave", onLeave);
       document.removeEventListener("click", onClick, true);

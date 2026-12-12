@@ -5,5 +5,7 @@ import type { Section } from "@/lib/pages";
  * `display: contents` keeps it out of layout: sticky headers and full-width banners behave as before.
  */
 export default function SectionFrame({ s, children }: { s: Section; children: React.ReactNode }) {
-  return <div className="contents" data-section-id={s.id} data-section-type={s.type}>{children}</div>;
+  // "Phones only" / "computers only": the md breakpoint (768px) splits phones from tablets and computers.
+  const show = s.show_on === "desktop" ? "hidden md:contents" : s.show_on === "mobile" ? "contents md:hidden" : "contents";
+  return <div className={show} data-section-id={s.id} data-section-type={s.type}>{children}</div>;
 }
