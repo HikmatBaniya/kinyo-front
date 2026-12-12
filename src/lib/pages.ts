@@ -45,7 +45,9 @@ export const BLOCKS: Partial<Record<SectionType, { type: BlockType; max: number 
 export type SectionType = keyof SectionSettings;
 export type Section<T extends SectionType = SectionType> = { [K in T]: { id: string; type: K; hidden?: boolean; settings?: SectionSettings[K]; blocks?: Block[] } }[T];
 export type PageKind = "layout" | "home";
-export type PageDoc = { version: number; sections: Section[] };
+/** Site-wide look set in the site editor (layout page only). Empty values follow Brand and theme. */
+export type PageStyles = { primary?: string | null; tokens?: Partial<Record<keyof import("./design").Tokens, string | number | null>> };
+export type PageDoc = { version: number; sections: Section[]; styles?: PageStyles | null };
 
 const doc = (sections: [string, SectionType][]): PageDoc => ({ version: 1, sections: sections.map(([id, type]) => ({ id, type }) as Section) });
 export const DEFAULT_PAGES: Record<PageKind, PageDoc> = {

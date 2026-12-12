@@ -9,15 +9,19 @@ import SectionList from "@/components/editor/SectionList";
 import { EDITOR_NS } from "@/components/storefront/EditorBridge";
 import { MyStore, mediaUrl } from "@/lib/api";
 import { call, getToken, setNext, uploadImage, useLoad } from "@/lib/client";
-import { Design, resolveDesign } from "@/lib/design";
-import { BLOCKS, Block, PageDoc, PageKind, Section, SectionType, videoEmbed } from "@/lib/pages";
+import { Design, FONT_LABEL, OPTIONS, Tokens, resolveDesign } from "@/lib/design";
+import { BLOCKS, Block, PageDoc, PageKind, PageStyles, Section, SectionType, videoEmbed } from "@/lib/pages";
 import { dash, storefrontUrl } from "@/lib/routes";
 
 type PageState = { kind: PageKind; draft: PageDoc; published: PageDoc; version: number; published_at: string | null; customized: boolean; can_edit: boolean };
 type Status = "idle" | "pending" | "saving" | "error" | "conflict";
 const KINDS: PageKind[] = ["layout", "home"];
 const SAVE_DELAY = 700;
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+// An empty value (null) means the same as no value: "follow the theme".
+const same = (a: unknown, b: unknown) => JSON.stringify(a, dropNull) === JSON.stringify(b, dropNull);
+function dropNull(_k: string, v: unknown) { return v === null ? undefined : v; }
+/** Selection id for the site styles panel (never a real section id: those can't start with "_"). */
+const STYLES = "__styles";
 
 export default function SiteEditor() {
   const { id } = useParams<{ id: string }>();
@@ -115,6 +119,18 @@ export default function SiteEditor() {
     setPages((cur) => cur && { ...cur, [kind]: { ...cur[kind], draft: { ...cur[kind].draft, sections: change(cur[kind].draft.sections) } } });
     setNotice(""); setError("");
     schedule(kind);
+  };
+  /** Change the whole site's look (stored on the layout page). Empty everywhere → no styles at all. */
+  const setStyles = (change: (st: PageStyles) => PageStyles) => {
+    setPages((cur) => {
+      if (!cur) return cur;
+      const next = change(cur.layout.draft.styles ?? {});
+      const tokens = Object.fromEntries(Object.entries(next.tokens ?? {}).filter(([, v]) => v !== null && v !== undefined));
+      const styles = next.primary || Object.keys(tokens).length ? { primary: next.primary ?? null, tokens } : null;
+      return { ...cur, layout: { ...cur.layout, draft: { ...cur.layout.draft, styles } } };
+    });
+    setNotice(""); setError("");
+    schedule("layout");
   };
   const update = (kind: PageKind, sid: string, change: (s: Section) => Section) => mutate(kind, (l) => l.map((s) => (s.id === sid ? change(s) : s)));
   const move = (kind: PageKind, from: number, to: number) => mutate(kind, (l) => {
@@ -237,6 +253,11 @@ export default function SiteEditor() {
       <div className="flex min-h-0 flex-1">
         {/* ---------- sections ---------- */}
         <nav className="w-64 shrink-0 overflow-y-auto border-r border-ink-200 bg-white p-3" aria-label="Sections">
+          <button type="button" onClick={() => setSelected(STYLES)} aria-pressed={selected === STYLES}
+            className={`mb-3 flex w-full items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm font-semibold ${selected === STYLES ? "border-blue-600 bg-blue-50 text-blue-900" : "border-ink-200 hover:bg-ink-50"}`}>
+            <span aria-hidden>🎨</span><span className="flex-1">Site styles</span>
+            {pages.layout.draft.styles && <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[10px] font-bold uppercase text-ink-600">Custom</span>}
+          </button>
           <SectionList layout={pages.layout.draft.sections} home={pages.home.draft.sections} selected={selected} onPage={onPage} canEdit={canEdit}
             onPick={pick} onMove={move} onToggle={(k, sid) => update(k, sid, (x) => ({ ...x, hidden: !x.hidden }))}
             onAdd={addSection} cannotAdd={(g, t) => cannotAdd(GROUP_TYPES[g].kind, t, pages[GROUP_TYPES[g].kind].draft)} />
@@ -253,7 +274,9 @@ export default function SiteEditor() {
 
         {/* ---------- settings ---------- */}
         <aside className="w-80 shrink-0 overflow-y-auto border-l border-ink-200 bg-white" aria-label="Section settings">
-          {!current ? (
+          {selected === STYLES ? (
+            <StylesPanel styles={pages.layout.draft.styles ?? {}} store={store} design={design} disabled={!canEdit} onChange={setStyles} />
+          ) : !current ? (
             <div className="p-5 text-sm text-ink-500">
               <p className="font-semibold text-ink-900">Nothing selected</p>
               <p className="mt-1">Pick a section on the left or click one on the page to see its settings.</p>
@@ -466,5 +489,121 @@ function BlocksEditor({ s, store, design, storeId, disabled, onChange }: {
       <button type="button" disabled={blocks.length >= spec.max} onClick={add}
         className="mt-2 w-full rounded-xl border border-ink-200 py-2 text-sm font-semibold hover:bg-ink-50 disabled:opacity-40">＋ Add {def.label.toLowerCase()}</button>
     </fieldset>
+  );
+}
+
+/* ---------------- site styles ---------------- */
+type TokenKey = keyof Tokens;
+const CHOICES: { key: TokenKey; label: string; hint?: string; names: Record<string, string> }[] = [
+  { key: "button", label: "Buttons", names: { rounded: "Rounded", pill: "Pill", square: "Square" } },
+  { key: "frame", label: "Large blocks", hint: "Banner, images and tinted sections.", names: { soft: "Soft corners", sharp: "Sharp", outlined: "Outlined" } },
+  { key: "controls", label: "Small controls", hint: "Filter chips and tags.", names: { pill: "Pill", boxed: "Boxed" } },
+  { key: "image", label: "Product photos", names: { portrait: "Portrait", tall: "Tall", square: "Square", landscape: "Landscape" } },
+  { key: "announce", label: "Announcement bar", names: { brand: "Brand colour", dark: "Dark" } },
+];
+
+function StylesPanel({ styles, store, design, disabled, onChange }: {
+  styles: PageStyles; store: MyStore; design: Design; disabled: boolean; onChange: (c: (st: PageStyles) => PageStyles) => void;
+}) {
+  const tokens = styles.tokens ?? {};
+  const theme = design.tokens;
+  const setToken = (key: TokenKey, v: string | number | null) => onChange((st) => ({ ...st, tokens: { ...(st.tokens ?? {}), [key]: v } }));
+  const fontOptions = OPTIONS.font.map((f) => [f, FONT_LABEL[f]] as const);
+  const sel = "h-10 w-full rounded-xl border border-ink-200 bg-white px-3 text-sm focus:border-ink-900 focus:outline-none";
+  const head = "mb-3 text-xs font-bold uppercase tracking-wider text-ink-500";
+  const radius = (tokens.radius as number | null | undefined) ?? null;
+  const any = !!(styles.primary || Object.values(tokens).some((v) => v !== null && v !== undefined));
+  return (
+    <fieldset disabled={disabled} className="disabled:opacity-60">
+      <div className="border-b border-ink-100 p-5">
+        <p className="flex items-center gap-2 font-semibold text-ink-900"><span aria-hidden>🎨</span>Site styles</p>
+        <p className="mt-1 text-xs leading-relaxed text-ink-500">The look of every page in your store. Anything left on the theme default follows Brand and theme.</p>
+      </div>
+
+      <div className="space-y-4 border-b border-ink-100 p-5">
+        <p className={head}>Colours</p>
+        <ColourInput label="Brand colour" hint="Buttons, links and highlights." value={styles.primary ?? null} theme={store.theme.primary ?? "#14183a"}
+          onChange={(v) => onChange((st) => ({ ...st, primary: v }))} />
+        <ColourInput label="Page background" value={(tokens.page as string) ?? null} theme={theme.page} onChange={(v) => setToken("page", v)} />
+        <ColourInput label="Accent" hint="Sale tags, badges and the cart count." value={(tokens.accent as string) ?? null} theme={theme.accent} onChange={(v) => setToken("accent", v)} />
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-semibold text-ink-800">Light or dark</span>
+          <select className={sel} value={(tokens.scheme as string) ?? ""} onChange={(e) => setToken("scheme", e.target.value || null)}>
+            <option value="">Theme default ({theme.scheme === "dark" ? "Dark" : "Light"})</option>
+            <option value="light">Light: dark text on a light page</option>
+            <option value="dark">Dark: light text on a dark page</option>
+          </select>
+          {(tokens.scheme ?? theme.scheme) === "dark" && !tokens.page && theme.scheme !== "dark" && (
+            <span className="mt-1 block text-xs text-marigold-600">Pick a dark page background too, or text will be hard to read.</span>
+          )}
+        </label>
+      </div>
+
+      <div className="space-y-4 border-b border-ink-100 p-5">
+        <p className={head}>Fonts</p>
+        {(["headingFont", "bodyFont"] as const).map((k) => (
+          <label key={k} className="block">
+            <span className="mb-1.5 block text-sm font-semibold text-ink-800">{k === "headingFont" ? "Headings" : "Body text"}</span>
+            <select className={sel} value={(tokens[k] as string) ?? ""} onChange={(e) => setToken(k, e.target.value || null)}>
+              <option value="">Theme default ({FONT_LABEL[theme[k]]})</option>
+              {fontOptions.map(([f, n]) => <option key={f} value={f}>{n}</option>)}
+            </select>
+          </label>
+        ))}
+      </div>
+
+      <div className="space-y-4 border-b border-ink-100 p-5">
+        <p className={head}>Shapes</p>
+        <div>
+          <span className="mb-1.5 flex items-baseline justify-between text-sm font-semibold text-ink-800">
+            Corner roundness
+            <span className="text-xs font-normal text-ink-500">{radius === null ? `Theme default (${theme.radius}px)` : `${radius}px`}</span>
+          </span>
+          <input type="range" min={0} max={32} step={1} value={radius ?? theme.radius} onChange={(e) => setToken("radius", Number(e.target.value))}
+            aria-label="Corner roundness in pixels" className="w-full accent-ink-900" />
+          {radius !== null && <button type="button" onClick={() => setToken("radius", null)} className="mt-1 text-xs font-semibold text-ink-600 underline">Use theme default</button>}
+        </div>
+        {CHOICES.map((c) => (
+          <label key={c.key} className="block">
+            <span className="mb-1.5 block text-sm font-semibold text-ink-800">{c.label}</span>
+            <select className={sel} value={(tokens[c.key] as string) ?? ""} onChange={(e) => setToken(c.key, e.target.value || null)}>
+              <option value="">Theme default ({c.names[String(theme[c.key])]})</option>
+              {Object.entries(c.names).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+            </select>
+            {c.hint && <span className="mt-1 block text-xs text-ink-500">{c.hint}</span>}
+          </label>
+        ))}
+      </div>
+
+      <div className="p-5">
+        <button type="button" disabled={!any} onClick={() => onChange(() => ({ primary: null, tokens: {} }))}
+          className="text-xs font-semibold text-ink-600 underline disabled:no-underline disabled:opacity-40">Reset all to Brand and theme</button>
+        <p className="mt-3 text-xs leading-relaxed text-ink-400">These styles are saved with your draft and go live when you press Publish, on every page of your store.</p>
+      </div>
+    </fieldset>
+  );
+}
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+function ColourInput({ label, hint, value, theme, onChange }: { label: string; hint?: string; value: string | null; theme: string; onChange: (v: string | null) => void }) {
+  const [text, setText] = useState(value ?? "");
+  useEffect(() => { setText(value ?? ""); }, [value]);
+  const bad = !!text && !HEX.test(text);
+  return (
+    <div>
+      <span className="mb-1.5 flex items-baseline justify-between text-sm font-semibold text-ink-800">
+        {label}
+        {value && <button type="button" onClick={() => onChange(null)} className="text-xs font-semibold text-ink-500 underline">Use theme</button>}
+      </span>
+      <div className="flex items-center gap-2">
+        <input type="color" value={value ?? theme} onChange={(e) => onChange(e.target.value)} aria-label={`${label} picker`}
+          className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-ink-200 bg-white p-1" />
+        <input value={text} maxLength={7} placeholder={`Theme: ${theme}`} aria-invalid={bad || undefined} aria-label={label}
+          onChange={(e) => { const v = e.target.value.trim(); setText(v); if (!v) onChange(null); else if (HEX.test(v)) onChange(v.toLowerCase()); }}
+          className={`h-10 w-full rounded-xl border bg-white px-3 font-mono text-sm placeholder:font-sans placeholder:text-ink-400 focus:outline-none ${bad ? "border-magenta-600" : "border-ink-200 focus:border-ink-900"}`} />
+      </div>
+      <span className={`mt-1 block text-xs ${bad ? "text-magenta-600" : "text-ink-500"}`}>{bad ? "Use a colour code like #1f7a5c." : hint}</span>
+    </div>
   );
 }

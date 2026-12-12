@@ -55,8 +55,9 @@ export function formatPrice(amount: string | number, currency = "NPR") {
 }
 
 /** Server-side storefront fetch; the API resolves the tenant from the slug (path mode) or Host (subdomain mode). */
-export async function storefront<T>(path: string, ctx: { host: string; slug: string | null }): Promise<T | null> {
+export async function storefront<T>(path: string, ctx: { host: string; slug: string | null; draft?: string | null }): Promise<T | null> {
   const headers: Record<string, string> = ctx.slug ? { "X-Store-Slug": ctx.slug } : { "X-Store-Host": ctx.host };
+  if (ctx.draft) headers["X-Page-Draft"] = ctx.draft;
   const r = await fetch(`${SERVER_API}/v1/public${path}`, { headers, cache: "no-store" });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`API ${r.status}`);
