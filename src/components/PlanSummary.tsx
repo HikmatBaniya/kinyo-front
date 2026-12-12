@@ -32,7 +32,7 @@ export default function PlanSummary({ plan }: { plan: StorePlan }) {
           return (
             <div key={k} className="text-sm">
               <div className="flex justify-between"><span className="text-ink-500">{label}</span><span className="tnum font-semibold">{used} of {limitText(cap)}</span></div>
-              {cap != null && <div className="mt-1.5 h-1.5 rounded-full bg-ink-100"><div className={`h-full rounded-full ${pct >= 100 ? "bg-magenta-500" : "bg-ink-800"}`} style={{ width: `${pct}%` }} /></div>}
+              {cap != null && <div className="mt-1.5 h-1.5 rounded-full bg-ink-100"><div className={`h-full rounded-full ${pct >= 100 ? "bg-magenta-600" : "bg-ink-800"}`} style={{ width: `${pct}%` }} /></div>}
             </div>
           );
         })}
