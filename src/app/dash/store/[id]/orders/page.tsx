@@ -7,6 +7,8 @@ import { Avatar, Button, Empty, Ico, PageHeader, Panel, Skel, Spinner, icons } f
 import { Order, OrderPage, OrderStatus, formatPrice, mediaUrl } from "@/lib/api";
 import { call, download } from "@/lib/client";
 import { Pager, Range, STATUS, StatusPill, waLink, when } from "@/components/list";
+import { PremiumTag } from "@/components/PlanSummary";
+import { locked, useStorePlan } from "@/lib/plans";
 
 /* ------------------------------------------------------------------ filters in the URL */
 type Tab = "all" | "open" | OrderStatus;
@@ -73,6 +75,7 @@ type ConfirmReq = { title: string; text: string; action: string; danger?: boolea
 /* ------------------------------------------------------------------ page */
 export default function Orders() {
   const id = useStoreId();
+  const noExport = locked(useStorePlan(id), "exports");
   const [q, setQState] = useState<Q>(DEFAULTS);
   const [search, setSearch] = useState("");
   const [ready, setReady] = useState(false);
@@ -221,7 +224,7 @@ export default function Orders() {
       <PageHeader title="Orders" sub={data ? `${data.counts.open} open · ${formatPrice(data.to_collect)} still to collect` : undefined}>
         <Button variant="ghost" busy={exporting} onClick={() => exportXlsx()} disabled={!total}>
           {!exporting && <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>}
-          {exporting ? "Exporting…" : filtered ? `Export ${total} to Excel` : "Export to Excel"}
+          {exporting ? "Exporting…" : filtered ? `Export ${total} to Excel` : "Export to Excel"}{noExport && <PremiumTag />}
         </Button>
       </PageHeader>
 

@@ -257,7 +257,7 @@ export default function Shell({ children, storeId, path, title }: { children: Re
   );
   const section = (t: string) => <p className="px-3 pb-2 pt-6 text-[11px] font-bold uppercase tracking-[0.14em] text-ink-500">{t}</p>;
   const is = (seg: string) => inStore && here.endsWith(seg);
-  const pageName = title ?? (is("/orders") ? "Orders" : is("/analytics") ? "Analytics" : is("/products") ? "Products" : is("/customers") ? "Customers" : is("/team") ? "Team" : is("/brand") ? "Brand and theme" : is("/settings") ? "Settings" : storeId ? "Home" : here === "/admin" ? "Platform overview" : here === "/admin/stores" ? "Platform stores" : "All stores");
+  const pageName = title ?? (is("/orders") ? "Orders" : is("/analytics") ? "Analytics" : is("/products") ? "Products" : is("/customers") ? "Customers" : is("/team") ? "Team" : is("/brand") ? "Brand and theme" : is("/settings") ? "Settings" : storeId ? "Home" : here === "/admin" ? "Platform overview" : here === "/admin/stores" ? "Platform stores" : here === "/admin/plans" ? "Plans" : "All stores");
 
   // First visit with no store yet: a menu with nothing in it only distracts, so show a slim top bar
   // and give the onboarding the full width. The sidebar appears once the first store exists.
@@ -293,6 +293,7 @@ export default function Shell({ children, storeId, path, title }: { children: Re
               <div className="space-y-0.5">
                 <Item href={dash("/admin")} label="Overview" icon="chart" active={here === "/admin"} />
                 <Item href={dash("/admin/stores")} label="Stores" icon="stores" active={here === "/admin/stores"} badge={pendingStores} />
+                <Item href={dash("/admin/plans")} label="Plans" icon="grid" active={here === "/admin/plans"} />
               </div>
               {!!stores?.length && <>{section("Your stores")}<Switcher stores={stores} current={store} /></>}
             </>

@@ -10,7 +10,7 @@ import StatusAction from "@/components/admin/StatusAction";
 type AdminStoreRow = {
   id: string; name: string; slug: string; status: "pending" | "active" | "suspended"; logo_url: string | null; created_at: string;
   owner_name: string | null; owner_email: string | null; members: number; products: number; products_live: number;
-  orders: number; sales: number; sales_30d: number; last_order_at: string | null;
+  orders: number; sales: number; sales_30d: number; last_order_at: string | null; plan: string; plan_expires_at: string | null;
 };
 type Filter = "all" | AdminStoreRow["status"];
 type Sort = "newest" | "sales" | "sales_30d" | "orders" | "last_order";
@@ -63,9 +63,9 @@ export default function AdminStores() {
       </div>
 
       <Panel className="overflow-hidden">
-        <div className="overflow-x-auto"><table className="w-full min-w-[920px] text-left text-sm">
+        <div className="overflow-x-auto"><table className="w-full min-w-[1020px] text-left text-sm">
           <thead className="bg-ink-50/80 text-xs uppercase tracking-wider text-ink-500"><tr>
-            <th className="px-5 py-3 font-semibold">Store</th><th className="font-medium">Owner</th><th className="font-medium">Status</th>
+            <th className="px-5 py-3 font-semibold">Store</th><th className="font-medium">Owner</th><th className="font-medium">Status</th><th className="font-medium">Plan</th>
             <th className="text-right font-medium">Products</th><th className="text-right font-medium">Orders</th>
             <th className="text-right font-medium">Total sales</th><th className="text-right font-medium">30 days</th>
             <th className="pl-4 font-medium">Last order</th><th className="font-medium">Joined</th><th />
@@ -76,6 +76,7 @@ export default function AdminStores() {
                 <td className="px-5 py-3.5"><a href={dash(`/admin/stores/${s.id}`)} className="flex items-center gap-3 font-semibold hover:underline"><Avatar name={s.name} size={34} /><span><span className="block">{s.name}</span><span className="text-xs font-normal text-ink-500">{s.slug}</span></span></a></td>
                 <td><span className="block">{s.owner_name ?? "—"}</span><span className="text-xs text-ink-500">{s.owner_email}</span></td>
                 <td><Badge v={s.status} /></td>
+                <td><span className="block font-medium">{s.plan}</span>{s.plan_expires_at && <span className="text-xs text-ink-500">until {date(s.plan_expires_at)}</span>}</td>
                 <td className="tnum text-right">{s.products_live}<span className="text-ink-400"> / {s.products}</span></td>
                 <td className="tnum text-right">{s.orders.toLocaleString("en-IN")}</td>
                 <td className="tnum text-right font-semibold">{formatPrice(s.sales)}</td>

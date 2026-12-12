@@ -110,7 +110,7 @@ export async function download(path: string, storeId: string, fallbackName: stri
   const r = await fetch(`${BROWSER_API}/v1${path}`, { headers });
   if (!r.ok) {
     const d = (await r.json().catch(() => ({}))).detail;
-    throw new ApiError(r.status, typeof d === "string" ? d : "Download failed");
+    throw new ApiError(r.status, typeof d === "string" ? d : d && typeof d.message === "string" ? d.message : "Download failed");
   }
   const cd = r.headers.get("Content-Disposition") ?? "";
   const star = /filename\*=UTF-8''([^;]+)/i.exec(cd)?.[1];

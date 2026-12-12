@@ -9,6 +9,8 @@ import { storefrontLabel, storefrontUrl } from "@/lib/routes";
 import Customize, { Swatches, changeCount, useLogoColours } from "@/components/brand/Customize";
 import { Design, DesignOverrides, GROUPS, Group, IMAGE, TEMPLATES, TEMPLATE_IDS, designVars, headingWeight, resolveDesign } from "@/lib/design";
 import { allFontClasses } from "@/lib/fonts";
+import { PremiumTag } from "@/components/PlanSummary";
+import { locked, useStorePlan } from "@/lib/plans";
 
 const swatches = ["#14183a", "#b8145a", "#1f7a4d", "#c2410c", "#0e5a8a", "#6d28d9", "#a16207", "#0f766e"];
 const groups = Object.keys(GROUPS) as Group[];
@@ -28,6 +30,7 @@ const fromStore = (s: MyStore): Form => ({
 
 export default function Brand() {
   const id = useStoreId();
+  const noDesign = locked(useStorePlan(id), "custom_design");
   const { data, reload } = useLoad(() => call<MyStore[]>("/stores/mine"));
   const store = data?.find((s) => s.id === id);
   const [f, setF] = useState<Form | null>(null);
@@ -198,10 +201,10 @@ export default function Brand() {
           <Section title={`Customize ${TEMPLATES[f.template].name}`} sub="Fine-tune fonts, colours, shapes and layout. Anything you don't change keeps following the template."
             badge={changeCount(f.design) ? `${changeCount(f.design)} changed` : undefined}>
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-ink-50 px-4 py-3">
-              <p className="text-sm text-ink-600">{changeCount(f.design) ? `${changeCount(f.design)} settings changed from the template.` : "Using the template as it comes."}</p>
+              <p className="text-sm text-ink-600">{noDesign ? "Fine-tuning a template is part of the premium plans. Templates, colours and your logo are free to change." : changeCount(f.design) ? `${changeCount(f.design)} settings changed from the template.` : "Using the template as it comes."}</p>
               <div className="flex gap-2">
                 {changeCount(f.design) > 0 && <Button type="button" variant="ghost" onClick={() => set("design", {})}>Reset</Button>}
-                <Button type="button" variant="ghost" onClick={() => setCustomizing(true)}>Customize</Button>
+                <Button type="button" variant="ghost" disabled={noDesign} title={noDesign ? "Advanced design is not part of your plan" : undefined} onClick={() => setCustomizing(true)}>Customize{noDesign && <PremiumTag />}</Button>
               </div>
             </div>
             {customizing && createPortal(

@@ -4,6 +4,8 @@ import { useParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import SalesChart, { Point } from "@/components/SalesChart";
 import StatusAction from "@/components/admin/StatusAction";
+import StorePlanPanel from "@/components/admin/StorePlanPanel";
+import { StorePlan } from "@/lib/plans";
 import { Avatar, Badge, Empty, ErrorText, Panel, Pills, SkelChart, SkelRows, StatTiles } from "@/components/ui";
 import { formatPrice, mediaUrl } from "@/lib/api";
 import { dash, storefrontLabel, storefrontUrl } from "@/lib/routes";
@@ -19,6 +21,7 @@ type Detail = {
     series: Point[]; top_products: { title: string; units: number; revenue: number; orders: number }[];
   };
   team: { full_name: string; email: string; role: string; joined_at: string }[];
+  plan: StorePlan;
   recent_orders: { id: string; number: number; customer_name: string; city: string; total: number; status: string; created_at: string }[];
 };
 
@@ -105,6 +108,7 @@ export default function AdminStoreDetail() {
           )}
         </Panel>
         <div className="space-y-6">
+          {d && <StorePlanPanel key={JSON.stringify(d.plan)} storeId={d.store.id} plan={d.plan} onSaved={reload} />}
           <Panel className="overflow-hidden">
             <h3 className="px-5 pb-3 pt-5 font-display text-lg font-bold">Top products</h3>
             {!p ? <SkelRows rows={3} avatar={false} label="Loading products" /> : p.top_products.length === 0 ? <Empty icon="box" title="No sales in this period" /> : (
