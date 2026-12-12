@@ -220,10 +220,10 @@ const DARK_INK: Record<string, string> = {
  * Brand colour for text on the page. When it would be hard to read (under 4.5:1), it is moved
  * towards the page's text colour in small steps, so it stays recognisably the brand's hue.
  */
-function brandInk(brand: string, page: string, pageText: string) {
+function brandInk(brand: string, page: string, pageText: string, min = 4.5) {
   for (let step = 0; step <= 10; step++) {
     const c = mix(brand, pageText, step / 10);
-    if (contrast(c, page) >= 4.5) return c;
+    if (contrast(c, page) >= min) return c;
   }
   return pageText;
 }
@@ -236,7 +236,8 @@ export function designVars(d: Design, brandColour: string): Record<string, strin
   const pageText = dark ? LIGHT_TEXT : DARK_TEXT;
   const v: Record<string, string> = {
     "--brand": brand,
-    "--brand-ink": brandInk(brand, k.page, pageText),
+    // On dark pages a dark brand colour lifted just to 4.5:1 reads as dull grey next to white text, so aim higher there.
+    "--brand-ink": brandInk(brand, k.page, pageText, dark ? 10 : 4.5),
     "--on-brand": readableOn(brand),
     "--accent": k.accent,
     "--on-accent": readableOn(k.accent),

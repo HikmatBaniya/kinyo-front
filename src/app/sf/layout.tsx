@@ -3,6 +3,7 @@ import CartProvider from "@/components/storefront/CartProvider";
 import Header from "@/components/storefront/Header";
 import { StorePrefixProvider } from "@/components/storefront/StorePrefix";
 import Tracker from "@/components/storefront/Tracker";
+import { WishlistProvider } from "@/components/storefront/Wishlist";
 import { getDraftToken, getPreview, getStoreCtx } from "@/lib/server";
 import EditorBridge from "@/components/storefront/EditorBridge";
 import PreviewMode from "@/components/storefront/PreviewMode";
@@ -54,6 +55,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   return (
     <StorePrefixProvider value={ctx.prefix}>
     <CartProvider>
+    <WishlistProvider>
       {draft ? <EditorBridge /> : previewing ? <PreviewMode template={preview.template} color={preview.color} /> : <Tracker />}
       <div style={designVars(design, brand)} className={`sf flex min-h-screen flex-col overflow-x-clip ${designFontClasses(design)}`}>
         {page.sections.map((s) => {
@@ -69,6 +71,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
           return body && <SectionFrame key={s.id} s={s}>{body}</SectionFrame>;
         })}
       </div>
+    </WishlistProvider>
     </CartProvider>
     </StorePrefixProvider>
   );
