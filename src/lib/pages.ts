@@ -20,9 +20,30 @@ export type SectionSettings = {
     layout?: Opt<BannerLayout>; height?: Opt<BannerHeight>; align?: Opt<"left" | "center">; shade?: Opt<"dark" | "light" | "none">;
   };
   products: { intro?: Opt<Design["sections"]["intro"]>; card?: Opt<Design["sections"]["card"]>; grid?: Opt<Design["sections"]["grid"]> };
+  rich_text: { heading?: Opt<string>; body?: Opt<string>; button?: Opt<string>; link?: Opt<string>; align?: Opt<"left" | "center">; tone?: Opt<Tone> };
+  image_text: { image_url?: Opt<string>; heading?: Opt<string>; body?: Opt<string>; button?: Opt<string>; link?: Opt<string>; image_side?: Opt<"left" | "right">; tone?: Opt<Tone> };
+  gallery: { heading?: Opt<string>; columns?: Opt<"2" | "3" | "4">; shape?: Opt<"square" | "portrait" | "landscape"> };
+  testimonials: { heading?: Opt<string>; tone?: Opt<Tone> };
+  faq: { heading?: Opt<string>; tone?: Opt<Tone> };
+  video: { heading?: Opt<string>; url?: Opt<string>; caption?: Opt<string> };
+  contact: { heading?: Opt<string>; body?: Opt<string>; phone?: Opt<string>; whatsapp?: Opt<string>; email?: Opt<string>; address?: Opt<string>; hours?: Opt<string>; tone?: Opt<Tone> };
+};
+export type Tone = "plain" | "soft" | "brand";
+
+/** Repeatable items inside a section (gallery images, testimonials, questions). */
+export type BlockSettings = {
+  image: { image_url?: Opt<string>; caption?: Opt<string>; link?: Opt<string> };
+  quote: { quote?: Opt<string>; name?: Opt<string>; detail?: Opt<string> };
+  question: { question?: Opt<string>; answer?: Opt<string> };
+};
+export type BlockType = keyof BlockSettings;
+export type Block<T extends BlockType = BlockType> = { [K in T]: { id: string; type: K; settings?: BlockSettings[K] } }[T];
+/** Which item type each section holds, and how many at most (same limits as the server). */
+export const BLOCKS: Partial<Record<SectionType, { type: BlockType; max: number }>> = {
+  gallery: { type: "image", max: 12 }, testimonials: { type: "quote", max: 12 }, faq: { type: "question", max: 20 },
 };
 export type SectionType = keyof SectionSettings;
-export type Section<T extends SectionType = SectionType> = { [K in T]: { id: string; type: K; hidden?: boolean; settings?: SectionSettings[K] } }[T];
+export type Section<T extends SectionType = SectionType> = { [K in T]: { id: string; type: K; hidden?: boolean; settings?: SectionSettings[K]; blocks?: Block[] } }[T];
 export type PageKind = "layout" | "home";
 export type PageDoc = { version: number; sections: Section[] };
 
@@ -79,4 +100,14 @@ export function storeFor(store: Store, s: Section): Store {
     };
   }
   return store;
+}
+
+/** YouTube or Vimeo link → privacy-friendly embed address, or null. Same patterns the server accepts. */
+export function videoEmbed(url?: string | null): string | null {
+  if (!url) return null;
+  const yt = url.match(/^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/);
+  if (yt) return `https://www.youtube-nocookie.com/embed/${yt[1]}?rel=0`;
+  const vm = url.match(/^https:\/\/(?:www\.)?vimeo\.com\/(\d{6,12})/);
+  if (vm) return `https://player.vimeo.com/video/${vm[1]}?dnt=1`;
+  return null;
 }

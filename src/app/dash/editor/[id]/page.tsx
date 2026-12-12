@@ -4,13 +4,13 @@ import { useParams } from "next/navigation";
 import Logo from "@/components/Logo";
 import { Spinner } from "@/components/ui";
 import { PremiumTag } from "@/components/PlanSummary";
-import { Field, GROUP_TYPES, SECTIONS, canDuplicate, canRemove, cannotAdd, inheritLabel, newId } from "@/components/editor/schema";
+import { BLOCK_DEFS, Field, GROUP_TYPES, SECTIONS, STARTER, canDuplicate, canRemove, cannotAdd, inheritLabel, newId } from "@/components/editor/schema";
 import SectionList from "@/components/editor/SectionList";
 import { EDITOR_NS } from "@/components/storefront/EditorBridge";
 import { MyStore, mediaUrl } from "@/lib/api";
 import { call, getToken, setNext, uploadImage, useLoad } from "@/lib/client";
 import { Design, resolveDesign } from "@/lib/design";
-import { PageDoc, PageKind, Section, SectionType } from "@/lib/pages";
+import { BLOCKS, Block, PageDoc, PageKind, Section, SectionType, videoEmbed } from "@/lib/pages";
 import { dash, storefrontUrl } from "@/lib/routes";
 
 type PageState = { kind: PageKind; draft: PageDoc; published: PageDoc; version: number; published_at: string | null; customized: boolean; can_edit: boolean };
@@ -125,7 +125,11 @@ export default function SiteEditor() {
     const kind = GROUP_TYPES[group].kind;
     const doc = pagesRef.current![kind].draft;
     const sid = newId(type, doc);
-    const fresh = { id: sid, type, settings: {} } as Section;
+    const start = STARTER[type];
+    const fresh = {
+      id: sid, type, settings: { ...(start?.settings ?? {}) },
+      ...(start?.blocks ? { blocks: start.blocks.map((bl, n) => ({ id: `${bl.type}-${n + 1}`, type: bl.type, settings: { ...bl.settings } })) } : BLOCKS[type] ? { blocks: [] } : {}),
+    } as Section;
     mutate(kind, (l) => {
       const next = [...l];
       const mainAt = next.findIndex((s) => s.type === "main");
@@ -312,12 +316,13 @@ function Inspector({ s, store, design, storeId, disabled, onChange }: {
           {def.fields.map((f) => <FieldInput key={f.key} f={f} value={settings[f.key] ?? null} store={store} design={design} storeId={storeId} onChange={(v) => setField(f.key, v)} />)}
           {custom && (
             <button type="button" onClick={() => onChange((cur) => ({ ...cur, settings: {} }) as Section)} className="text-xs font-semibold text-ink-500 underline-offset-4 hover:text-ink-900 hover:underline">
-              Reset this section to the theme
+              {def.fields.some((f) => "inherit" in f && f.inherit) ? "Reset this section to the theme" : "Clear all settings"}
             </button>
           )}
         </fieldset>
       )}
-      <p className="border-t border-ink-100 p-5 text-xs leading-relaxed text-ink-400">Empty settings follow Brand and theme, so changing your theme there still updates this section.</p>
+      <BlocksEditor s={s} store={store} design={design} storeId={storeId} disabled={disabled} onChange={onChange} />
+      {def.fields.some((f) => "inherit" in f && f.inherit) && <p className="border-t border-ink-100 p-5 text-xs leading-relaxed text-ink-400">Empty settings follow Brand and theme, so changing your theme there still updates this section.</p>}
     </div>
   );
 }
@@ -341,22 +346,24 @@ function FieldInput({ f, value, store, design, storeId, onChange }: {
   );
 
   if (f.kind === "text") {
-    const inherited = f.inherit(store);
+    const inherited = f.inherit?.(store);
     const props = {
       value: value ?? "", maxLength: f.max, onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(e.target.value),
-      placeholder: inherited ? `Theme: ${inherited}` : "Empty",
+      placeholder: inherited ? `Theme: ${inherited}` : f.placeholder ?? "Empty",
       className: "w-full rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-sm placeholder:text-ink-400 focus:border-ink-900 focus:outline-none",
     };
     return (
       <label className="block">
         <span className="mb-1.5 flex items-baseline justify-between text-sm font-semibold text-ink-800">{f.label}<span className="text-xs font-normal text-ink-400">{(value ?? "").length}/{f.max}</span></span>
-        {f.multiline ? <textarea rows={3} {...props} /> : <input {...props} />}
+        {f.multiline ? <textarea rows={f.max > 600 ? 6 : 3} {...props} /> : <input {...props} />}
         {f.hint && <span className="mt-1 block text-xs text-ink-500">{f.hint}</span>}
       </label>
     );
   }
 
-  const inherited = f.inherit(store);
+  if (f.kind === "link" || f.kind === "video") return <CheckedInput f={f} value={value} onChange={onChange} />;
+
+  const inherited = f.inherit?.(store);
   const shown = value || inherited;
   const upload = async (file?: File) => {
     if (!file) return;
@@ -368,17 +375,96 @@ function FieldInput({ f, value, store, design, storeId, onChange }: {
       {label}
       <div className="overflow-hidden rounded-xl border border-ink-200 bg-ink-50">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {shown ? <img src={mediaUrl(shown)} alt="" className="aspect-[3/1] w-full object-cover" /> : <p className="grid aspect-[3/1] place-items-center text-xs text-ink-400">No image: the banner isn&apos;t shown</p>}
+        {shown ? <img src={mediaUrl(shown)} alt="" className="aspect-[3/1] w-full object-cover" /> : <p className="grid aspect-[3/1] place-items-center text-xs text-ink-400">No image yet</p>}
       </div>
-      <p className="mt-1.5 text-xs text-ink-500">{value ? "Own image for this section." : inherited ? "Using the banner from Brand and theme." : "Add an image to show the banner."}</p>
+      {f.inherit && <p className="mt-1.5 text-xs text-ink-500">{value ? "Own image for this section." : inherited ? "Using the banner from Brand and theme." : "Add an image to show the banner."}</p>}
       <div className="mt-2 flex flex-wrap gap-2">
         <label className="cursor-pointer rounded-lg border border-ink-200 px-3 py-1.5 text-xs font-semibold hover:bg-ink-50">
           {uploading ? "Uploading…" : value ? "Replace" : "Upload image"}
           <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => upload(e.target.files?.[0])} />
         </label>
-        {value && <button type="button" onClick={() => onChange(null)} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-ink-600 hover:bg-ink-100">Use theme banner</button>}
+        {value && <button type="button" onClick={() => onChange(null)} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-ink-600 hover:bg-ink-100">{f.inherit ? "Use theme banner" : "Remove image"}</button>}
       </div>
       {err && <p className="mt-1 text-xs text-magenta-600">{err}</p>}
     </div>
+  );
+}
+
+/* Same rules as the server (app/schemas/pages.py): checked while typing, so a half-typed link is never saved. */
+const LINK_OK = /^(\/(?!\/)[\w\-./?=&%#~+]*|https:\/\/[^\s<>"']+|mailto:[^\s<>"']+|tel:\+?[0-9 ()-]{3,20})$/;
+
+function CheckedInput({ f, value, onChange }: { f: Extract<Field, { kind: "link" | "video" }>; value: string | null; onChange: (v: string | null) => void }) {
+  const [text, setText] = useState(value ?? "");
+  const ok = (v: string) => !v || (f.kind === "video" ? !!videoEmbed(v) : LINK_OK.test(v));
+  const bad = !ok(text.trim());
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-sm font-semibold text-ink-800">{f.label}</span>
+      <input value={text} maxLength={f.kind === "video" ? 300 : 500} aria-invalid={bad || undefined}
+        placeholder={f.kind === "video" ? "https://www.youtube.com/watch?v=…" : "/products/… or https://…"}
+        onChange={(e) => { const v = e.target.value; setText(v); if (ok(v.trim())) onChange(v.trim() || null); }}
+        className={`w-full rounded-xl border bg-white px-3 py-2.5 text-sm placeholder:text-ink-400 focus:outline-none ${bad ? "border-magenta-600" : "border-ink-200 focus:border-ink-900"}`} />
+      <span className={`mt-1 block text-xs ${bad ? "text-magenta-600" : "text-ink-500"}`}>
+        {bad ? (f.kind === "video" ? "That isn't a YouTube or Vimeo link. It won't be saved until it is." : "Use a page in your store (starting with /), https://, mailto: or tel:. It won't be saved until it's valid.")
+          : f.hint ?? (f.kind === "link" ? "A page in your store like /products/wool-hat, or an https:// address." : "")}
+      </span>
+    </label>
+  );
+}
+
+/* ---------------- repeatable items (gallery photos, testimonials, questions) ---------------- */
+function BlocksEditor({ s, store, design, storeId, disabled, onChange }: {
+  s: Section; store: MyStore; design: Design; storeId: string; disabled: boolean; onChange: (c: (s: Section) => Section) => void;
+}) {
+  const spec = BLOCKS[s.type];
+  const [open, setOpen] = useState<string | null>(null);
+  if (!spec) return null;
+  const def = BLOCK_DEFS[spec.type];
+  const blocks = s.blocks ?? [];
+  const setBlocks = (change: (b: Block[]) => Block[]) => onChange((cur) => ({ ...cur, blocks: change(cur.blocks ?? []) }) as Section);
+  const add = () => {
+    const used = new Set(blocks.map((b) => b.id));
+    let bid = ""; do bid = `${spec.type}-${Math.random().toString(36).slice(2, 7)}`; while (used.has(bid));
+    setBlocks((b) => [...b, { id: bid, type: spec.type, settings: {} } as Block]);
+    setOpen(bid);
+  };
+  const move = (i: number, d: number) => setBlocks((b) => { const n = [...b]; const [x] = n.splice(i, 1); n.splice(i + d, 0, x); return n; });
+  return (
+    <fieldset disabled={disabled} className="border-t border-ink-100 p-5 disabled:opacity-60">
+      <p className="mb-2 flex items-baseline justify-between text-sm font-bold">{def.label}s<span className="text-xs font-normal text-ink-400">{blocks.length}/{spec.max}</span></p>
+      <ul className="space-y-1.5">
+        {blocks.map((b, i) => {
+          const st = (b.settings ?? {}) as Record<string, string | null | undefined>;
+          const isOpen = open === b.id;
+          return (
+            <li key={b.id} className="rounded-xl border border-ink-200">
+              <div className="flex items-center gap-1 px-2 py-1.5">
+                <button type="button" onClick={() => setOpen(isOpen ? null : b.id)} aria-expanded={isOpen} className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm">
+                  {spec.type === "image" && st.image_url
+                    // eslint-disable-next-line @next/next/no-img-element
+                    ? <img src={mediaUrl(st.image_url)} alt="" className="h-7 w-7 shrink-0 rounded object-cover" />
+                    : <span className="w-4 text-center text-xs text-ink-400" aria-hidden>{isOpen ? "▾" : "▸"}</span>}
+                  <span className="truncate font-medium">{def.title(st)}</span>
+                </button>
+                <button type="button" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move up" className="rounded px-1.5 text-xs text-ink-500 hover:bg-ink-100 disabled:opacity-30">↑</button>
+                <button type="button" disabled={i === blocks.length - 1} onClick={() => move(i, 1)} aria-label="Move down" className="rounded px-1.5 text-xs text-ink-500 hover:bg-ink-100 disabled:opacity-30">↓</button>
+                <button type="button" onClick={() => setBlocks((x) => x.filter((y) => y.id !== b.id))} aria-label={`Remove ${def.label.toLowerCase()}`} className="rounded px-1.5 text-xs text-magenta-600 hover:bg-magenta-600/10">✕</button>
+              </div>
+              {isOpen && (
+                <div className="space-y-4 border-t border-ink-100 p-3">
+                  {def.fields.map((f) => (
+                    <FieldInput key={f.key} f={f} value={st[f.key] ?? null} store={store} design={design} storeId={storeId}
+                      onChange={(v) => setBlocks((x) => x.map((y) => (y.id === b.id ? { ...y, settings: { ...(y.settings ?? {}), [f.key]: v === "" ? null : v } } as Block : y)))} />
+                  ))}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {blocks.length === 0 && <p className="rounded-xl border border-dashed border-ink-200 p-3 text-center text-xs text-ink-400">No {def.label.toLowerCase()}s yet. The section isn&apos;t shown until it has one.</p>}
+      <button type="button" disabled={blocks.length >= spec.max} onClick={add}
+        className="mt-2 w-full rounded-xl border border-ink-200 py-2 text-sm font-semibold hover:bg-ink-50 disabled:opacity-40">＋ Add {def.label.toLowerCase()}</button>
+    </fieldset>
   );
 }

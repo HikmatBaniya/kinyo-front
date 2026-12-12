@@ -5,15 +5,19 @@
  */
 import type { MyStore } from "@/lib/api";
 import type { Design } from "@/lib/design";
-import type { PageDoc, PageKind, Section, SectionType } from "@/lib/pages";
+import type { BlockType, PageDoc, PageKind, Section, SectionType } from "@/lib/pages";
 
 export type Field =
-  | { key: string; label: string; kind: "text"; max: number; multiline?: boolean; inherit: (s: MyStore) => string; hint?: string }
-  | { key: string; label: string; kind: "choice"; options: [string, string][]; inherit: (s: MyStore, d: Design) => string | undefined; hint?: string }
-  | { key: string; label: string; kind: "image"; inherit: (s: MyStore) => string | null | undefined };
+  | { key: string; label: string; kind: "text"; max: number; multiline?: boolean; inherit?: (s: MyStore) => string; hint?: string; placeholder?: string }
+  | { key: string; label: string; kind: "link"; hint?: string }
+  | { key: string; label: string; kind: "video"; hint?: string }
+  | { key: string; label: string; kind: "choice"; options: [string, string][]; inherit?: (s: MyStore, d: Design) => string | undefined; default?: string; hint?: string }
+  | { key: string; label: string; kind: "image"; inherit?: (s: MyStore) => string | null | undefined };
 
 export type SectionDef = { label: string; about: string; icon: string; canHide: boolean; fields: Field[] };
 
+const ALIGN: [string, string][] = [["left", "Left"], ["center", "Centre"]];
+const TONES: [string, string][] = [["plain", "Page colour"], ["soft", "Light tint"], ["brand", "Brand colour"]];
 const name = (options: [string, string][], v?: string | null) => options.find(([k]) => k === v)?.[1] ?? v ?? "";
 
 export const SECTIONS: Record<SectionType, SectionDef> = {
@@ -68,17 +72,125 @@ export const SECTIONS: Record<SectionType, SectionDef> = {
       { key: "grid", label: "Grid", kind: "choice", options: [["comfortable", "Comfortable"], ["airy", "Airy"], ["dense", "Dense"], ["large", "Large"]], inherit: (_s, d) => d.sections.grid },
     ],
   },
+  rich_text: {
+    label: "Text", icon: "📝", canHide: true,
+    about: "A heading and a few paragraphs: your story, a promise, delivery details.",
+    fields: [
+      { key: "heading", label: "Heading", kind: "text", max: 120 },
+      { key: "body", label: "Text", kind: "text", max: 3000, multiline: true, hint: "Leave a blank line between paragraphs." },
+      { key: "button", label: "Button text", kind: "text", max: 30, hint: "Shown only with a link." },
+      { key: "link", label: "Button link", kind: "link" },
+      { key: "align", label: "Alignment", kind: "choice", options: ALIGN, default: "left" },
+      { key: "tone", label: "Background", kind: "choice", options: TONES, default: "plain" },
+    ],
+  },
+  image_text: {
+    label: "Image with text", icon: "🪟", canHide: true,
+    about: "A photo beside a heading and text. Good for how things are made or who you are.",
+    fields: [
+      { key: "image_url", label: "Image", kind: "image" },
+      { key: "heading", label: "Heading", kind: "text", max: 120 },
+      { key: "body", label: "Text", kind: "text", max: 2000, multiline: true },
+      { key: "button", label: "Button text", kind: "text", max: 30, hint: "Shown only with a link." },
+      { key: "link", label: "Button link", kind: "link" },
+      { key: "image_side", label: "Image on the", kind: "choice", options: [["left", "Left"], ["right", "Right"]], default: "left" },
+      { key: "tone", label: "Background", kind: "choice", options: TONES, default: "plain" },
+    ],
+  },
+  gallery: {
+    label: "Gallery", icon: "🖼", canHide: true,
+    about: "A grid of photos, each with an optional caption and link.",
+    fields: [
+      { key: "heading", label: "Heading", kind: "text", max: 120 },
+      { key: "columns", label: "Columns", kind: "choice", options: [["2", "2"], ["3", "3"], ["4", "4"]], default: "3" },
+      { key: "shape", label: "Photo shape", kind: "choice", options: [["square", "Square"], ["portrait", "Portrait"], ["landscape", "Landscape"]], default: "square" },
+    ],
+  },
+  testimonials: {
+    label: "Testimonials", icon: "💬", canHide: true,
+    about: "What customers say about you, in their words.",
+    fields: [
+      { key: "heading", label: "Heading", kind: "text", max: 120 },
+      { key: "tone", label: "Background", kind: "choice", options: TONES, default: "plain" },
+    ],
+  },
+  faq: {
+    label: "Questions", icon: "❓", canHide: true,
+    about: "Frequently asked questions that open and close: delivery, payment, returns.",
+    fields: [
+      { key: "heading", label: "Heading", kind: "text", max: 120 },
+      { key: "tone", label: "Background", kind: "choice", options: TONES, default: "plain" },
+    ],
+  },
+  video: {
+    label: "Video", icon: "▶️", canHide: true,
+    about: "A YouTube or Vimeo video, played on your page.",
+    fields: [
+      { key: "heading", label: "Heading", kind: "text", max: 120 },
+      { key: "url", label: "Video link", kind: "video", hint: "Paste a YouTube or Vimeo link." },
+      { key: "caption", label: "Caption", kind: "text", max: 300 },
+    ],
+  },
+  contact: {
+    label: "Contact", icon: "📞", canHide: true,
+    about: "Phone, WhatsApp and email buttons, with your address and opening hours.",
+    fields: [
+      { key: "heading", label: "Heading", kind: "text", max: 120 },
+      { key: "body", label: "Text", kind: "text", max: 600, multiline: true },
+      { key: "phone", label: "Phone", kind: "text", max: 20, placeholder: "+977 98XXXXXXXX" },
+      { key: "whatsapp", label: "WhatsApp number", kind: "text", max: 20, placeholder: "+977 98XXXXXXXX", hint: "With the country code." },
+      { key: "email", label: "Email", kind: "text", max: 120, placeholder: "you@example.com" },
+      { key: "address", label: "Address", kind: "text", max: 300, multiline: true },
+      { key: "hours", label: "Opening hours", kind: "text", max: 200, multiline: true, placeholder: "Sun–Fri, 10am–7pm" },
+      { key: "tone", label: "Background", kind: "choice", options: TONES, default: "soft" },
+    ],
+  },
 };
 
-/** "Theme: Classic" style label for a choice field's empty value. */
-export const inheritLabel = (f: Extract<Field, { kind: "choice" }>, s: MyStore, d: Design) => `Theme default (${name(f.options, f.inherit(s, d)) || "none"})`;
+/** Fields of the repeatable items inside gallery, testimonials and questions. */
+export const BLOCK_DEFS: Record<BlockType, { label: string; title: (b: Record<string, unknown>) => string; fields: Field[] }> = {
+  image: { label: "Photo", title: (b) => String(b.caption || "Photo"), fields: [
+    { key: "image_url", label: "Image", kind: "image" },
+    { key: "caption", label: "Caption", kind: "text", max: 120 },
+    { key: "link", label: "Link", kind: "link" },
+  ] },
+  quote: { label: "Testimonial", title: (b) => String(b.name || b.quote || "Testimonial"), fields: [
+    { key: "quote", label: "What they said", kind: "text", max: 600, multiline: true },
+    { key: "name", label: "Name", kind: "text", max: 80 },
+    { key: "detail", label: "Detail", kind: "text", max: 80, placeholder: "Kathmandu, or what they bought" },
+  ] },
+  question: { label: "Question", title: (b) => String(b.question || "Question"), fields: [
+    { key: "question", label: "Question", kind: "text", max: 200 },
+    { key: "answer", label: "Answer", kind: "text", max: 1500, multiline: true },
+  ] },
+};
+
+/** What a new section starts with, so it shows something right away. Everything can be edited or cleared. */
+export const STARTER: Partial<Record<SectionType, { settings?: Record<string, unknown>; blocks?: { type: BlockType; settings: Record<string, unknown> }[] }>> = {
+  rich_text: { settings: { heading: "About our shop", body: "Tell customers who you are, what you make and why they'll love it." } },
+  image_text: { settings: { heading: "Made with care", body: "Show a photo of your workshop, your team or your best product, and tell its story." } },
+  gallery: { settings: { heading: "Gallery" } },
+  testimonials: { settings: { heading: "What customers say" }, blocks: [
+    { type: "quote", settings: { quote: "Lovely quality and fast delivery. I'll order again.", name: "A happy customer", detail: "Kathmandu" } },
+  ] },
+  faq: { settings: { heading: "Questions" }, blocks: [
+    { type: "question", settings: { question: "How do I pay?", answer: "Pay with cash when your order arrives." } },
+    { type: "question", settings: { question: "How long does delivery take?", answer: "Usually 1 to 3 days inside the valley." } },
+  ] },
+  video: { settings: { heading: "Watch" } },
+  contact: { settings: { heading: "Get in touch", body: "Questions about an order or a product? We're happy to help." } },
+};
+
+/** Label for a choice field's empty value: the theme's choice, or the section's own default. */
+export const inheritLabel = (f: Extract<Field, { kind: "choice" }>, s: MyStore, d: Design) =>
+  f.inherit ? `Theme default (${name(f.options, f.inherit(s, d)) || "none"})` : `Default (${name(f.options, f.default) || "none"})`;
 
 /* ---------------- page rules (same as KINDS in app/schemas/pages.py) ---------------- */
 
 export const MAX_SECTIONS = 40;
 export const PAGE_RULES: Record<PageKind, { allowed: SectionType[]; once: SectionType[]; required: SectionType[] }> = {
   layout: { allowed: ["announcement", "header", "footer", "main"], once: ["main", "header", "footer"], required: ["main"] },
-  home: { allowed: ["banner", "products"], once: ["products"], required: ["products"] },
+  home: { allowed: ["banner", "products", "rich_text", "image_text", "gallery", "testimonials", "faq", "video", "contact"], once: ["products"], required: ["products"] },
 };
 
 /** Why `type` can't be added to this page, or null if it can. */
@@ -104,6 +216,6 @@ export function newId(type: SectionType, doc: PageDoc): string {
 /** Which page a new section of this type goes on, for each group of the list. */
 export const GROUP_TYPES: Record<"top" | "home" | "bottom", { kind: PageKind; types: SectionType[] }> = {
   top: { kind: "layout", types: ["announcement", "header"] },
-  home: { kind: "home", types: ["banner", "products"] },
+  home: { kind: "home", types: ["rich_text", "image_text", "gallery", "testimonials", "faq", "video", "contact", "banner", "products"] },
   bottom: { kind: "layout", types: ["announcement", "footer"] },
 };

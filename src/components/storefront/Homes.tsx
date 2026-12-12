@@ -2,6 +2,7 @@ import { Product, Store, formatPrice, mediaUrl } from "@/lib/api";
 import { CardVariant, Design, GridVariant, headingFont, headingWeight, isSerif } from "@/lib/design";
 import ProductCard from "./Cards";
 import SectionFrame from "./SectionFrame";
+import { CONTENT, hasContent } from "./ContentSections";
 import { DEFAULT_PAGES, PageDoc, designFor, storeFor } from "@/lib/pages";
 
 type P = {
@@ -224,6 +225,9 @@ export default function Home({ page = DEFAULT_PAGES.home, ...props }: P & { page
           const Intro = INTRO[design.sections.intro];
           return <SectionFrame key={s.id} s={s}><div id="products" className="scroll-mt-24"><Intro {...props} design={design} /></div></SectionFrame>;
         }
+        const Content = CONTENT[s.type];
+        // Content sections are for browsing: like the banner, they step aside while customers search or filter.
+        if (Content) return plain && hasContent(s) ? <SectionFrame key={s.id} s={s}>{Content({ s, design: props.design, prefix: props.prefix })}</SectionFrame> : null;
         return null; // a type this version doesn't know: skip it rather than break the page
       })}
     </>

@@ -155,7 +155,7 @@ function AddButton({ group, onAdd, cannotAdd }: { group: Group; onAdd: (g: Group
 /** A short hint that tells two sections of the same type apart, such as a banner's headline. */
 function detail(s: Section): string {
   const o = (s.settings ?? {}) as Record<string, unknown>;
-  const v = (s.type === "banner" ? o.title : s.type === "announcement" ? o.text : null);
+  const v = s.type === "banner" ? o.title : s.type === "announcement" ? o.text : o.heading;
   return typeof v === "string" && v ? `· ${v}` : "";
 }
 
