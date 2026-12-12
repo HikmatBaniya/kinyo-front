@@ -12,4 +12,9 @@ export async function getPreview(): Promise<{ template: string; color: string | 
   try { return raw ? JSON.parse(raw) : null; } catch { return null; }
 }
 
+/** Site editor preview token (see middleware), or null. */
+export async function getDraftToken(): Promise<string | null> {
+  return (await headers()).get("x-page-draft");
+}
+
 export type StoreCtx = Awaited<ReturnType<typeof getStoreCtx>>;

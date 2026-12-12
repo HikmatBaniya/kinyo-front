@@ -5,7 +5,7 @@
  * store's theme", so the default documents draw every store exactly as it looked before the editor.
  */
 import type { BannerHeight, BannerLayout, HeaderDisplay, Store } from "./api";
-import { storefront } from "./api";
+import { SERVER_API } from "./api";
 import type { Design } from "./design";
 
 type Opt<T> = T | null | undefined;
@@ -33,9 +33,12 @@ export const DEFAULT_PAGES: Record<PageKind, PageDoc> = {
 };
 
 /** The published page for this store. Any failure falls back to the defaults: a page problem never takes a store down. */
-export async function loadPage(kind: PageKind, ctx: { host: string; slug: string | null }): Promise<PageDoc> {
+export async function loadPage(kind: PageKind, ctx: { host: string; slug: string | null }, draft?: string | null): Promise<PageDoc> {
   try {
-    const d = await storefront<PageDoc>(`/pages/${kind}`, ctx);
+    const headers: Record<string, string> = ctx.slug ? { "X-Store-Slug": ctx.slug } : { "X-Store-Host": ctx.host };
+    if (draft) headers["X-Page-Draft"] = draft; // the editor's preview: unpublished changes
+    const r = await fetch(`${SERVER_API}/v1/public/pages/${kind}`, { headers, cache: "no-store" });
+    const d = r.ok ? ((await r.json()) as PageDoc) : null;
     return d && Array.isArray(d.sections) ? d : DEFAULT_PAGES[kind];
   } catch {
     return DEFAULT_PAGES[kind];

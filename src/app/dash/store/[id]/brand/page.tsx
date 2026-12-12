@@ -5,7 +5,7 @@ import { useStoreId } from "@/components/StoreShell";
 import { Button, Card, ErrorText, PageHeader, Skel, Spinner } from "@/components/ui";
 import { BannerLayout, BannerHeight, DEFAULT_FILTERS, FilterSettings, HeaderDisplay, MyStore, ProductPage, Template, mediaUrl } from "@/lib/api";
 import { call, uploadImage, useBusy, useLoad } from "@/lib/client";
-import { storefrontLabel, storefrontUrl } from "@/lib/routes";
+import { dash, storefrontLabel, storefrontUrl } from "@/lib/routes";
 import Customize, { Swatches, changeCount, useLogoColours } from "@/components/brand/Customize";
 import { Design, DesignOverrides, GROUPS, Group, IMAGE, TEMPLATES, TEMPLATE_IDS, designVars, headingWeight, resolveDesign } from "@/lib/design";
 import { allFontClasses } from "@/lib/fonts";
@@ -32,7 +32,9 @@ const fromStore = (s: MyStore): Form => ({
 
 export default function Brand() {
   const id = useStoreId();
-  const noDesign = locked(useStorePlan(id), "custom_design");
+  const plan = useStorePlan(id);
+  const noDesign = locked(plan, "custom_design");
+  const noEditor = locked(plan, "site_editor");
   const { data, reload } = useLoad(() => call<MyStore[]>("/stores/mine"));
   const store = data?.find((s) => s.id === id);
   const [f, setF] = useState<Form | null>(null);
@@ -103,6 +105,9 @@ export default function Brand() {
   return (
     <Photos.Provider value={photos}>
       <PageHeader title="Brand and theme" sub="How your storefront looks to customers.">
+        <a href={dash(`/editor/${id}`)} className="inline-flex items-center gap-2 rounded-xl border border-ink-200 bg-white px-4 py-2.5 text-sm font-semibold text-ink-900 shadow-sm hover:border-ink-300 hover:bg-ink-50">
+          Open site editor{noEditor && <PremiumTag />}
+        </a>
         {canEdit && <Button variant="accent" busy={busy} disabled={!dirty} onClick={save}>{busy ? "Saving…" : dirty ? "Save changes" : "Saved"}</Button>}
       </PageHeader>
       <ErrorText>{err}</ErrorText>

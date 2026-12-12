@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { getStoreCtx } from "@/lib/server";
+import { getDraftToken, getStoreCtx } from "@/lib/server";
 import Home from "@/components/storefront/Homes";
 import FilterBar from "@/components/storefront/FilterBar";
 import { visibleFilters } from "@/lib/filters";
@@ -35,7 +35,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   const [products, facets, page] = await Promise.all([
     storefront<Product[]>(`/products?${p}`, ctx),
     settings.enabled ? storefront<Facets>(`/facets${filterQs ? `?${filterQs}` : ""}`, ctx) : Promise.resolve(null),
-    loadPage("home", ctx),
+    loadPage("home", ctx, await getDraftToken()),
   ]);
   if (!products) return <p className="py-24 text-center text-ink-500">Store not found.</p>;
 

@@ -3,7 +3,8 @@ import CartProvider from "@/components/storefront/CartProvider";
 import Header from "@/components/storefront/Header";
 import { StorePrefixProvider } from "@/components/storefront/StorePrefix";
 import Tracker from "@/components/storefront/Tracker";
-import { getPreview, getStoreCtx } from "@/lib/server";
+import { getDraftToken, getPreview, getStoreCtx } from "@/lib/server";
+import EditorBridge from "@/components/storefront/EditorBridge";
 import PreviewMode from "@/components/storefront/PreviewMode";
 import { marketingUrl } from "@/lib/routes";
 import { Store, mediaUrl, storefront } from "@/lib/api";
@@ -37,7 +38,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getStoreCtx();
-  const [live, page] = await Promise.all([storefront<Store>("/store", ctx), loadPage("layout", ctx)]);
+  const draft = await getDraftToken();
+  const [live, page] = await Promise.all([storefront<Store>("/store", ctx), loadPage("layout", ctx, draft)]);
   if (!live) return <>{children}</>;
   // Template preview: shows the saved store with another template (and colour) on top. The saved customizations belong to the saved template, so only that template keeps them.
   const preview = await getPreview();
@@ -51,7 +53,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   return (
     <StorePrefixProvider value={ctx.prefix}>
     <CartProvider>
-      {previewing ? <PreviewMode template={preview.template} color={preview.color} /> : <Tracker />}
+      {draft ? <EditorBridge /> : previewing ? <PreviewMode template={preview.template} color={preview.color} /> : <Tracker />}
       <div style={designVars(design, brand)} className={`sf flex min-h-screen flex-col overflow-x-clip ${designFontClasses(design)}`}>
         {page.sections.map((s) => {
           if (s.hidden && s.type !== "main") return null;
