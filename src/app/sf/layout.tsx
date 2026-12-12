@@ -10,7 +10,8 @@ import { marketingUrl } from "@/lib/routes";
 import { Store, mediaUrl, storefront } from "@/lib/api";
 import { Design, designVars, headingWeight, isTemplate, resolveDesign } from "@/lib/design";
 import { designFontClasses } from "@/lib/fonts";
-import { designFor, loadPage, storeFor } from "@/lib/pages";
+import { Section, designFor, loadPage, storeFor } from "@/lib/pages";
+import { FooterLinks, MenuBar } from "@/components/storefront/PageSections";
 import SectionFrame from "@/components/storefront/SectionFrame";
 
 export const dynamic = "force-dynamic";
@@ -62,9 +63,9 @@ export default async function StoreLayout({ children }: { children: React.ReactN
             const text = s.settings?.text || store.theme.tagline;
             const tone = s.settings?.tone || t.announce;
             body = text ? <p className="px-4 py-2 text-center text-sm font-medium" style={tone === "dark" ? { background: "#0f1230", color: "#fff" } : { background: "var(--brand)", color: "var(--on-brand)" }}>{text}</p> : null;
-          } else if (s.type === "header") body = <Header store={storeFor(store, s)} design={designFor(design, s)} />;
+          } else if (s.type === "header") body = <><Header store={storeFor(store, s)} design={designFor(design, s)} /><MenuBar s={s} prefix={ctx.prefix} /></>;
           else if (s.type === "main") body = <div className="mx-auto w-full max-w-6xl flex-1 px-5 py-8">{children}</div>;
-          else if (s.type === "footer") body = <Footer store={store} design={designFor(design, s)} prefix={ctx.prefix} />;
+          else if (s.type === "footer") body = <Footer store={store} design={designFor(design, s)} prefix={ctx.prefix} s={s} />;
           return body && <SectionFrame key={s.id} s={s}>{body}</SectionFrame>;
         })}
       </div>
@@ -73,12 +74,13 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   );
 }
 
-function Footer({ store, design, prefix }: { store: Store; design: Design; prefix: string }) {
+function Footer({ store, design, prefix, s }: { store: Store; design: Design; prefix: string; s: Section }) {
   const track = <a href={`${prefix}/track`} className="font-semibold underline">Track an order</a>;
   const kinyo = <span>Store by <a className="font-semibold" href={marketingUrl()}>kinyo</a></span>;
   if (design.sections.footer === "brand")
     return (
       <footer className="mt-8" style={{ background: "var(--brand)", color: "var(--on-brand)" }}>
+        <FooterLinks s={s} prefix={prefix} onBrand />
         <div className="mx-auto grid max-w-6xl gap-6 px-5 py-12 text-sm sm:grid-cols-[1fr_auto] sm:items-end">
           <div>
             <p className={`font-display text-3xl ${headingWeight(design.tokens)}`}>{store.name}</p>
@@ -89,6 +91,8 @@ function Footer({ store, design, prefix }: { store: Store; design: Design; prefi
       </footer>
     );
   return (
+    <>
+    <FooterLinks s={s} prefix={prefix} />
     <footer className="border-t border-ink-100 bg-surface">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-5 py-6 text-sm text-ink-500">
         <span className="font-semibold text-ink-800">{store.name}</span>
@@ -96,5 +100,6 @@ function Footer({ store, design, prefix }: { store: Store; design: Design; prefi
         <span>Store by <a className="font-semibold text-ink-700" href={marketingUrl()}>kinyo</a></span>
       </div>
     </footer>
+    </>
   );
 }

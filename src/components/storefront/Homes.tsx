@@ -29,7 +29,7 @@ const GRID: Record<GridVariant, string> = {
 /** Boxed cards stretch to the tallest card in their row. */
 const STRETCH: Record<CardVariant, boolean> = { standard: false, editorial: false, bold: true, framed: true, overlay: false };
 
-function Grid({ products, store, design, prefix }: { products: Product[]; store: Store; design: Design; prefix: string }) {
+export function Grid({ products, store, design, prefix }: { products: Product[]; store: Store; design: Design; prefix: string }) {
   const stretch = STRETCH[design.sections.card];
   return (
     <ul className={GRID[design.sections.grid]}>
@@ -121,7 +121,7 @@ const SHADE = {
 } as const;
 
 /** Optional homepage banner set in Brand and theme. Hidden while searching. */
-function Banner({ store, design }: { store: Store; design: Design }) {
+export function Banner({ store, design }: { store: Store; design: Design }) {
   const t = store.theme;
   if (!t.banner_url) return null;
   const layout = t.banner_layout ?? "card";

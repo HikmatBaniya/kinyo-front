@@ -1,29 +1,36 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Logo from "@/components/Logo";
 import { Spinner } from "@/components/ui";
 import { PremiumTag } from "@/components/PlanSummary";
-import { BLOCK_DEFS, Field, GROUP_TYPES, SECTIONS, STARTER, canDuplicate, canRemove, cannotAdd, inheritLabel, newId } from "@/components/editor/schema";
+import { BLOCK_DEFS, Field, Group, SECTIONS, STARTER, bodyTypes, canDuplicate, canRemove, cannotAdd, inheritLabel, newId } from "@/components/editor/schema";
 import SectionList from "@/components/editor/SectionList";
 import { EDITOR_NS } from "@/components/storefront/EditorBridge";
 import { MyStore, mediaUrl } from "@/lib/api";
 import { call, getToken, setNext, uploadImage, useLoad } from "@/lib/client";
 import { Design, FONT_LABEL, OPTIONS, Tokens, resolveDesign } from "@/lib/design";
-import { BLOCKS, Block, PageDoc, PageKind, PageStyles, Section, SectionType, videoEmbed } from "@/lib/pages";
+import { BLOCKS, Block, PageDoc, PageKind, PageStyles, Section, SectionType, isCustom, videoEmbed } from "@/lib/pages";
 import { dash, storefrontUrl } from "@/lib/routes";
 
 type PageState = { kind: PageKind; draft: PageDoc; published: PageDoc; version: number; published_at: string | null; customized: boolean; can_edit: boolean };
 type Status = "idle" | "pending" | "saving" | "error" | "conflict";
-const KINDS: PageKind[] = ["layout", "home"];
+type Pages = Record<string, PageState> & { layout: PageState };
+type AddedPage = { kind: PageKind; slug: string; title: string; published: boolean };
+const FIXED_BODIES: [PageKind, string][] = [["home", "Home page"], ["product", "Product page"], ["collection", "Category page"]];
 const SAVE_DELAY = 700;
 const MERGE_MS = 1500; // edits to one section this close together undo as one step
 const MAX_UNDO = 100;
 // An empty value (null) means the same as no value: "follow the theme".
 const same = (a: unknown, b: unknown) => JSON.stringify(a, dropNull) === JSON.stringify(b, dropNull);
 function dropNull(_k: string, v: unknown) { return v === null ? undefined : v; }
-/** Selection id for the site styles panel (never a real section id: those can't start with "_"). */
+/** Selection ids for the side panels (never real section ids: those can't start with "_"). */
 const STYLES = "__styles";
+const PAGE_SETTINGS = "__page";
+const NEW_PAGE = "__new";
+const MAX_PAGES = 20;
+/** Store addresses offered when typing a link (menus, buttons). */
+const LinkOptions = createContext<{ value: string; label: string }[]>([]);
 
 export default function SiteEditor() {
   const { id } = useParams<{ id: string }>();
@@ -31,10 +38,13 @@ export default function SiteEditor() {
   const store = stores.data?.find((s) => s.id === id) ?? null;
   const design = useMemo(() => (store ? resolveDesign(store.theme) : null), [store]);
 
-  const [pages, setPages] = useState<Record<PageKind, PageState> | null>(null);
+  const [pages, setPages] = useState<Pages | null>(null);
+  const [body, setBody] = useState<PageKind>("home"); // the page being edited, between the layout's top and bottom
+  const [added, setAdded] = useState<AddedPage[]>([]);
+  const [samples, setSamples] = useState<{ product: string | null; collection: string | null; collections: { slug: string; title: string }[] }>({ product: null, collection: null, collections: [] });
   const [loadErr, setLoadErr] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
-  const [status, setStatus] = useState<Record<PageKind, Status>>({ layout: "idle", home: "idle" });
+  const [status, setStatus] = useState<Record<string, Status>>({});
   const [error, setError] = useState("");
   const [publishing, setPublishing] = useState(false);
   const [notice, setNotice] = useState("");
@@ -45,16 +55,27 @@ export default function SiteEditor() {
   const frame = useRef<HTMLIFrameElement>(null);
   const pagesRef = useRef(pages);
   pagesRef.current = pages;
-  const timers = useRef<Partial<Record<PageKind, number>>>({});
-  const inflight = useRef<Partial<Record<PageKind, Promise<void>>>>({});
+  const timers = useRef<Record<string, number | undefined>>({});
+  const inflight = useRef<Record<string, Promise<void> | undefined>>({});
+  const kinds = () => Object.keys(pagesRef.current ?? {}) as PageKind[];
 
   // Signed in? The editor lives outside the dashboard shell, so it checks for itself.
   useEffect(() => { if (!getToken()) { setNext(dash(`/editor/${id}`)); window.location.href = dash("/login"); } }, [id]);
 
   useEffect(() => {
-    Promise.all(KINDS.map((k) => call<PageState>(`/store/pages/${k}`, { storeId: id })))
+    Promise.all((["layout", "home"] as const).map((k) => call<PageState>(`/store/pages/${k}`, { storeId: id })))
       .then(([layout, home]) => setPages({ layout, home }))
       .catch((e) => setLoadErr((e as Error).message));
+    call<AddedPage[]>("/store/pages", { storeId: id }).then(setAdded).catch(() => {});
+    // A product and a category to show while editing those page layouts.
+    Promise.all([
+      call<{ items: { slug: string }[] }>("/store/products/page?status=published&limit=1", { storeId: id }).catch(() => null),
+      call<{ slug: string; title: string; published: number }[]>("/store/collections", { storeId: id }).catch(() => null),
+    ]).then(([prods, cols]) => setSamples({
+      product: prods?.items?.[0]?.slug ?? null,
+      collection: cols?.find((c) => c.published > 0)?.slug ?? cols?.[0]?.slug ?? null,
+      collections: (cols ?? []).map((c) => ({ slug: c.slug, title: c.title })),
+    }));
     const fetchToken = () => call<{ token: string; expires_in: number }>("/store/pages/preview-token", { method: "POST", storeId: id })
       .then((r) => setTok(r.token)).catch(() => {});
     fetchToken();
@@ -63,9 +84,13 @@ export default function SiteEditor() {
   }, [id]);
 
   const origin = useMemo(() => (store ? new URL(storefrontUrl(store.slug), window.location.href).origin : ""), [store]);
-  // The token only changes the first time: later refreshes keep the frame (and its scroll) in place.
-  const [src, setSrc] = useState("");
-  useEffect(() => { if (store && token && !src) setSrc(`${storefrontUrl(store.slug).replace(/\/$/, "")}/?kinyo_draft=${encodeURIComponent(token)}`); }, [store, token, src]);
+  // The frame keeps its first token: a renewed token mustn't reload it (and lose its scroll). Tokens last two hours.
+  const [frameToken, setFrameToken] = useState<string | null>(null);
+  useEffect(() => { if (token && !frameToken) setFrameToken(token); }, [token, frameToken]);
+  const path = body === "home" ? "/" : body === "product" ? (samples.product ? `/products/${samples.product}` : null)
+    : body === "collection" ? (samples.collection ? `/collections/${samples.collection}` : null) : `/pages/${body.slice(2)}`;
+  const src = store && frameToken && path ? `${storefrontUrl(store.slug).replace(/\/$/, "")}${path}?kinyo_draft=${encodeURIComponent(frameToken)}` : "";
+  useEffect(() => { setOnPage(new Set()); }, [src]);
 
   const tell = useCallback((m: object) => frame.current?.contentWindow?.postMessage({ ns: EDITOR_NS, ...m }, origin || "*"), [origin]);
 
@@ -92,7 +117,7 @@ export default function SiteEditor() {
       try {
         const r = await call<PageState>(`/store/pages/${kind}`, { method: "PUT", storeId: id, body: { doc: p.draft, base_version: p.version } });
         // keep anything typed while this save was on its way
-        setPages((cur) => cur && { ...cur, [kind]: { ...r, draft: same(cur[kind].draft, p.draft) ? r.draft : cur[kind].draft } });
+        setPages((cur) => cur && cur[kind] ? { ...cur, [kind]: { ...r, draft: same(cur[kind].draft, p.draft) ? r.draft : cur[kind].draft } } : cur);
         setStatus((s) => ({ ...s, [kind]: timers.current[kind] ? "pending" : "idle" }));
         tell({ type: "refresh" });
       } catch (e) {
@@ -112,7 +137,7 @@ export default function SiteEditor() {
   }, [save]);
 
   const flush = useCallback(async () => {
-    for (const k of KINDS) {
+    for (const k of kinds()) {
       if (timers.current[k]) { window.clearTimeout(timers.current[k]); timers.current[k] = undefined; await save(k); }
       await inflight.current[k];
     }
@@ -120,12 +145,12 @@ export default function SiteEditor() {
 
   // ---------- undo and redo ----------
   // Snapshots of both drafts. Quick edits to the same thing (typing in one section) count as one step.
-  type Snap = Record<PageKind, PageDoc>;
+  type Snap = Record<string, PageDoc>;
   const past = useRef<Snap[]>([]);
   const future = useRef<Snap[]>([]);
   const lastEdit = useRef<{ key: string; at: number } | null>(null);
   const [, setHistTick] = useState(0);
-  const snap = (): Snap | null => { const c = pagesRef.current; return c && { layout: c.layout.draft, home: c.home.draft }; };
+  const snap = (): Snap | null => { const c = pagesRef.current; return c && Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v.draft])); };
   const record = (key?: string) => {
     const now = Date.now();
     if (key && lastEdit.current?.key === key && now - lastEdit.current.at < MERGE_MS) { lastEdit.current.at = now; return; }
@@ -138,8 +163,9 @@ export default function SiteEditor() {
   /** Put both drafts back to a snapshot and save the pages that changed. */
   const applySnap = (to: Snap) => {
     const cur = pagesRef.current; if (!cur) return;
-    setPages((p) => p && { layout: { ...p.layout, draft: to.layout }, home: { ...p.home, draft: to.home } });
-    for (const k of KINDS) if (!same(cur[k].draft, to[k])) schedule(k);
+    // pages deleted since the snapshot are left out
+    setPages((p) => p && (Object.fromEntries(Object.entries(p).map(([k, v]) => [k, to[k] ? { ...v, draft: to[k] } : v])) as Pages));
+    for (const k of Object.keys(cur)) if (to[k] && !same(cur[k].draft, to[k])) schedule(k as PageKind);
     setNotice(""); setError("");
   };
   const step = (from: React.MutableRefObject<Snap[]>, to: React.MutableRefObject<Snap[]>) => {
@@ -178,8 +204,8 @@ export default function SiteEditor() {
     if (to < 0 || to >= l.length) return l;
     const next = [...l]; const [item] = next.splice(from, 1); next.splice(to, 0, item); return next;
   });
-  const addSection = (group: keyof typeof GROUP_TYPES, type: SectionType) => {
-    const kind = GROUP_TYPES[group].kind;
+  const addSection = (group: Group, type: SectionType) => {
+    const kind: PageKind = group === "body" ? body : "layout";
     const doc = pagesRef.current![kind].draft;
     const sid = newId(type, doc);
     const start = STARTER[type];
@@ -192,7 +218,7 @@ export default function SiteEditor() {
       const mainAt = next.findIndex((s) => s.type === "main");
       const sel = next.findIndex((s) => s.id === selected);
       // after the selected section when it's in the same group, otherwise at the end of the group
-      const inGroup = sel >= 0 && (kind === "home" || (group === "top" ? sel < mainAt : sel > mainAt));
+      const inGroup = sel >= 0 && (kind !== "layout" || (group === "top" ? sel < mainAt : sel > mainAt));
       const at = inGroup ? sel + 1 : group === "top" ? mainAt : next.length;
       next.splice(at, 0, fresh);
       return next;
@@ -236,7 +262,7 @@ export default function SiteEditor() {
     const cur = pagesRef.current; if (!cur) return;
     if (!window.confirm("Discard all changes since your last publish? You can still undo this.")) return;
     record();
-    applySnap({ layout: cur.layout.published, home: cur.home.published });
+    applySnap(Object.fromEntries(Object.entries(cur).map(([k, v]) => [k, v.published])));
     setNotice("Changes discarded. Your draft matches the live store again.");
   };
 
@@ -245,6 +271,7 @@ export default function SiteEditor() {
     setError(""); setNotice("");
     try {
       const point = await call<Snap>(`/store/pages/history/${revisionId}`, { storeId: id });
+      for (const k of Object.keys(point)) await ensure(k as PageKind); // undo needs each page loaded first
       record();
       applySnap(point);
       setSelected(null); setShowHistory(false);
@@ -256,7 +283,7 @@ export default function SiteEditor() {
   const keepMine = async () => {
     setError("");
     try {
-      for (const k of KINDS) {
+      for (const k of kinds()) {
         if (status[k] !== "conflict") continue;
         const r = await call<PageState>(`/store/pages/${k}`, { storeId: id });
         setPages((p) => p && { ...p, [k]: { ...r, draft: p[k].draft } });
@@ -272,12 +299,14 @@ export default function SiteEditor() {
     try {
       await flush();
       const cur = pagesRef.current!;
-      if (KINDS.some((k) => status[k] === "conflict")) throw new Error("Reload the editor first: someone else changed this page.");
-      for (const k of KINDS) {
-        if (same(cur[k].draft, cur[k].published)) continue; // nothing new on this page
+      if (kinds().some((k) => status[k] === "conflict")) throw new Error("Reload the editor first: someone else changed this page.");
+      for (const k of Object.keys(cur)) {
+        // an added page that was never saved has nothing to publish yet
+        if (same(cur[k].draft, cur[k].published) && !(isCustom(k) && cur[k].version > 0 && !added.find((a) => a.kind === k)?.published)) continue;
         const r = await call<PageState>(`/store/pages/${k}/publish`, { method: "POST", storeId: id, body: { base_version: cur[k].version } });
         setPages((p) => p && { ...p, [k]: r });
       }
+      call<AddedPage[]>("/store/pages", { storeId: id }).then(setAdded).catch(() => {});
       setNotice("Published. Customers now see these changes.");
     } catch (e) { setError((e as Error).message); }
     finally { setPublishing(false); }
@@ -285,35 +314,92 @@ export default function SiteEditor() {
 
   // Warn before leaving with changes still being saved.
   useEffect(() => {
-    const warn = (e: BeforeUnloadEvent) => { if (KINDS.some((k) => status[k] === "pending" || status[k] === "saving")) { e.preventDefault(); e.returnValue = ""; } };
+    const warn = (e: BeforeUnloadEvent) => { if (Object.values(status).some((v) => v === "pending" || v === "saving")) { e.preventDefault(); e.returnValue = ""; } };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [status]);
 
   // ---------- derived ----------
-  const canEdit = !!pages && pages.layout.can_edit && pages.home.can_edit;
-  const unpublished = !!pages && KINDS.some((k) => !same(pages[k].draft, pages[k].published));
-  const busy = KINDS.some((k) => status[k] === "pending" || status[k] === "saving");
-  const tree = useMemo(() => {
-    if (!pages) return [];
-    const layout = pages.layout.draft.sections;
-    const mainAt = layout.findIndex((s) => s.type === "main");
-    return [
-      { group: "Top of every page", items: layout.slice(0, mainAt).map((s) => ({ kind: "layout" as const, s })) },
-      { group: "Home page", items: [{ kind: "layout" as const, s: layout[mainAt] }, ...pages.home.draft.sections.map((s) => ({ kind: "home" as const, s }))] },
-      { group: "Bottom of every page", items: layout.slice(mainAt + 1).map((s) => ({ kind: "layout" as const, s })) },
-    ];
-  }, [pages]);
-  const current = tree.flatMap((g) => g.items).find((i) => i.s.id === selected) ?? null;
+  const canEdit = !!pages && pages.layout.can_edit;
+  const unpublishedAdded = added.some((a) => !a.published);
+  const unpublished = !!pages && (Object.values(pages).some((p) => !same(p.draft, p.published)) || unpublishedAdded);
+  const busy = Object.values(status).some((v) => v === "pending" || v === "saving");
+  const bodyPage = pages?.[body];
+  const bodyTitle = isCustom(body) ? `Page: ${bodyPage?.draft.title || added.find((a) => a.kind === body)?.title || body.slice(2)}` : FIXED_BODIES.find(([k]) => k === body)?.[1] ?? "Page";
+  const current = useMemo(() => {
+    if (!pages || !selected) return null;
+    const hit = pages.layout.draft.sections.find((s) => s.id === selected);
+    if (hit) return { kind: "layout" as PageKind, s: hit };
+    const b = pages[body]?.draft.sections.find((s) => s.id === selected);
+    return b ? { kind: body, s: b } : null;
+  }, [pages, selected, body]);
+  const links = useMemo(() => [
+    { value: "/", label: "Home page" }, { value: "/track", label: "Track an order" },
+    ...added.map((a) => ({ value: `/pages/${a.slug}`, label: a.title })),
+    ...samples.collections.map((c) => ({ value: `/collections/${c.slug}`, label: `Category: ${c.title}` })),
+  ], [added, samples.collections]);
+
+  /** Load a page into the editor if it isn't yet. */
+  const ensure = useCallback(async (kind: PageKind) => {
+    if (pagesRef.current?.[kind]) return;
+    const r = await call<PageState>(`/store/pages/${kind}`, { storeId: id });
+    pagesRef.current = pagesRef.current && ({ ...pagesRef.current, [kind]: r } as Pages);
+    setPages((p) => p && (p[kind] ? p : ({ ...p, [kind]: r } as Pages)));
+  }, [id]);
+  const openPage = async (kind: PageKind) => {
+    setError("");
+    try { await ensure(kind); setBody(kind); setSelected(isCustom(kind) ? PAGE_SETTINGS : null); setShowHistory(false); }
+    catch (e) { setError((e as Error).message); }
+  };
+
+  /** Make a new page with a starter text section, and open it. */
+  const createPage = async (title: string) => {
+    const base = title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 34).replace(/-+$/, "") || "page";
+    const taken = new Set(added.map((a) => a.slug));
+    let slug = base; for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
+    const kind = `p:${slug}` as PageKind;
+    const doc: PageDoc = { version: 1, title, sections: [{ id: "text", type: "rich_text", settings: { body: "Write something about this page here." } } as Section] };
+    const r = await call<PageState>(`/store/pages/${kind}`, { method: "PUT", storeId: id, body: { doc, base_version: 0 } });
+    pagesRef.current = pagesRef.current && ({ ...pagesRef.current, [kind]: r } as Pages);
+    setPages((p) => p && ({ ...p, [kind]: r } as Pages));
+    setAdded((a) => [...a, { kind, slug, title, published: false }]);
+    setBody(kind); setSelected(PAGE_SETTINGS);
+    setNotice(`Page created at /pages/${slug}. Publish to make it visible, and add a link to it from your Header menu.`);
+  };
+  const setTitle = (title: string) => {
+    if (!isCustom(body)) return;
+    record(`${body}:title`);
+    setPages((p) => p && p[body] ? { ...p, [body]: { ...p[body], draft: { ...p[body].draft, title } } } : p);
+    setAdded((a) => a.map((x) => (x.kind === body ? { ...x, title } : x)));
+    if (title.trim()) schedule(body);
+  };
+  const deletePage = async () => {
+    if (!isCustom(body)) return;
+    const name = pages?.[body]?.draft.title || body.slice(2);
+    if (!window.confirm(`Delete the page "${name}"? Customers won't find it any more, and this can't be undone. Menu links to it will stop working.`)) return;
+    try {
+      window.clearTimeout(timers.current[body]); timers.current[body] = undefined;
+      await inflight.current[body];
+      await call(`/store/pages/${body}`, { method: "DELETE", storeId: id });
+      const gone = body;
+      setBody("home"); setSelected(null);
+      setPages((p) => { if (!p) return p; const { [gone]: _drop, ...rest } = p; void _drop; return rest as Pages; });
+      setStatus((st) => { const { [gone]: _drop, ...rest } = st; void _drop; return rest; });
+      setAdded((a) => a.filter((x) => x.kind !== gone));
+      setNotice(`Deleted the page "${name}".`);
+    } catch (e) { setError((e as Error).message); }
+  };
 
   const pick = (sid: string) => { setSelected(sid); tell({ type: "select", id: sid, scroll: true }); };
 
   if (loadErr || stores.error) return <Center><p className="text-magenta-600">{loadErr || stores.error}</p><a href={dash(`/store/${id}/brand`)} className="mt-3 font-semibold underline">Back to the dashboard</a></Center>;
-  if (!pages || !store || !design) return <Center><Spinner className="h-6 w-6" /><p className="mt-3 text-sm text-ink-500">Opening the site editor…</p></Center>;
+  if (!pages || !bodyPage || !store || !design) return <Center><Spinner className="h-6 w-6" /><p className="mt-3 text-sm text-ink-500">Opening the site editor…</p></Center>;
 
-  const saveLabel = KINDS.some((k) => status[k] === "conflict") ? "Changed elsewhere" : KINDS.some((k) => status[k] === "error") ? "Not saved" : busy ? "Saving…" : unpublished ? "Draft saved" : "Published";
+  const anyStatus = (v: Status) => Object.values(status).includes(v);
+  const saveLabel = anyStatus("conflict") ? "Changed elsewhere" : anyStatus("error") ? "Not saved" : busy ? "Saving…" : unpublished ? "Draft saved" : "Published";
 
   return (
+    <LinkOptions.Provider value={links}>
     <div className="flex h-dvh flex-col bg-ink-100 text-ink-900">
       {/* ---------- top bar ---------- */}
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-ink-200 bg-white px-3">
@@ -324,6 +410,19 @@ export default function SiteEditor() {
           <p className="truncate text-sm font-bold">{store.name} <span className="font-normal text-ink-400">· Site editor</span></p>
           <p className={`text-xs ${saveLabel === "Not saved" || saveLabel === "Changed elsewhere" ? "text-magenta-600" : "text-ink-500"}`} aria-live="polite">{saveLabel}</p>
         </div>
+        <label className="ml-2 hidden items-center gap-2 lg:flex">
+          <span className="text-xs font-semibold text-ink-500">Editing</span>
+          <select value={body} onChange={(e) => (e.target.value === NEW_PAGE ? (setSelected(NEW_PAGE), setShowHistory(false)) : openPage(e.target.value as PageKind))}
+            aria-label="Page to edit" className="h-9 max-w-[200px] rounded-xl border border-ink-200 bg-white px-2 text-sm font-semibold focus:border-ink-900 focus:outline-none">
+            <optgroup label="Every store has">
+              {FIXED_BODIES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+            </optgroup>
+            <optgroup label="Your pages">
+              {added.map((a) => <option key={a.kind} value={a.kind}>{a.title}{a.published ? "" : " (not published)"}</option>)}
+              {canEdit && added.length < MAX_PAGES && <option value={NEW_PAGE}>＋ Add a page…</option>}
+            </optgroup>
+          </select>
+        </label>
         <div className="mx-auto hidden items-center rounded-xl bg-ink-100 p-1 md:flex" role="radiogroup" aria-label="Preview size">
           {(["desktop", "mobile"] as const).map((d) => (
             <button key={d} role="radio" aria-checked={device === d} onClick={() => setDevice(d)}
@@ -347,7 +446,7 @@ export default function SiteEditor() {
       </header>
       {(error || notice || !canEdit) && (
         <div className={`px-4 py-2 text-sm ${error ? "bg-magenta-600/10 text-magenta-600" : !canEdit ? "bg-marigold-100 text-ink-900" : "bg-leaf-100 text-leaf-600"}`} role={error ? "alert" : "status"}>
-          {error ? <>{error}{KINDS.some((k) => status[k] === "conflict") && <>
+          {error ? <>{error}{anyStatus("conflict") && <>
             <button onClick={() => window.location.reload()} className="ml-2 font-semibold underline">Load their changes</button>
             <button onClick={keepMine} className="ml-3 font-semibold underline">Keep mine</button>
           </>}</>
@@ -364,16 +463,26 @@ export default function SiteEditor() {
             <span aria-hidden>🎨</span><span className="flex-1">Site styles</span>
             {pages.layout.draft.styles && <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[10px] font-bold uppercase text-ink-600">Custom</span>}
           </button>
-          <SectionList layout={pages.layout.draft.sections} home={pages.home.draft.sections} selected={selected} onPage={onPage} canEdit={canEdit}
+          {isCustom(body) && (
+            <button type="button" onClick={() => setSelected(PAGE_SETTINGS)} aria-pressed={selected === PAGE_SETTINGS}
+              className={`mb-3 flex w-full items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm font-semibold ${selected === PAGE_SETTINGS ? "border-blue-600 bg-blue-50 text-blue-900" : "border-ink-200 hover:bg-ink-50"}`}>
+              <span aria-hidden>📄</span><span className="flex-1">Page settings</span>
+            </button>
+          )}
+          <SectionList layout={pages.layout.draft.sections} body={bodyPage.draft.sections} bodyKind={body} bodyTitle={bodyTitle} bodyTypes={bodyTypes(body)}
+            selected={selected} onPage={src ? onPage : null} canEdit={canEdit}
             onPick={pick} onMove={move} onToggle={(k, sid) => update(k, sid, (x) => ({ ...x, hidden: !x.hidden }))}
-            onAdd={addSection} cannotAdd={(g, t) => cannotAdd(GROUP_TYPES[g].kind, t, pages[GROUP_TYPES[g].kind].draft)} />
+            onAdd={addSection} cannotAdd={(g, t) => { const k: PageKind = g === "body" ? body : "layout"; return cannotAdd(k, t, pages[k].draft); }} />
           <p className="px-2 text-xs leading-relaxed text-ink-400">Drag sections to reorder them. Click one here or on the page to change it.</p>
         </nav>
 
         {/* ---------- preview ---------- */}
         <main className="flex min-w-0 flex-1 justify-center overflow-hidden p-3">
           <div className={`h-full overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-ink-200 transition-all ${device === "mobile" ? "w-[390px]" : "w-full"}`}>
-            {src ? <iframe ref={frame} src={src} title="Preview of your store" className="h-full w-full" />
+            {src ? <iframe key={path} ref={frame} src={src} title="Preview of your store" className="h-full w-full" />
+              : !path ? <Center><p className="max-w-sm text-sm text-ink-500">{body === "product"
+                  ? "Publish a product to see the product page here. You can still change its sections on the left."
+                  : "Add a category to a product to see the category page here. You can still change its sections on the left."}</p></Center>
               : <Center><Spinner className="h-6 w-6" /></Center>}
           </div>
         </main>
@@ -382,6 +491,11 @@ export default function SiteEditor() {
         <aside className="w-80 shrink-0 overflow-y-auto border-l border-ink-200 bg-white" aria-label="Section settings">
           {showHistory ? (
             <HistoryPanel storeId={id} canEdit={canEdit} onRestore={restore} onClose={() => setShowHistory(false)} onDiscard={canEdit && unpublished ? discard : undefined} />
+          ) : selected === NEW_PAGE ? (
+            <NewPagePanel count={added.length} onCreate={createPage} onCancel={() => setSelected(null)} />
+          ) : selected === PAGE_SETTINGS && isCustom(body) ? (
+            <PagePanel kind={body} title={bodyPage.draft.title ?? ""} published={!!added.find((a) => a.kind === body)?.published} slug={body.slice(2)}
+              storeUrl={storefrontUrl(store.slug)} disabled={!canEdit} onTitle={setTitle} onDelete={deletePage} />
           ) : selected === STYLES ? (
             <StylesPanel styles={pages.layout.draft.styles ?? {}} store={store} design={design} disabled={!canEdit} onChange={setStyles} />
           ) : !current ? (
@@ -412,6 +526,7 @@ export default function SiteEditor() {
         </aside>
       </div>
     </div>
+    </LinkOptions.Provider>
   );
 }
 
@@ -542,18 +657,21 @@ const LINK_OK = /^(\/(?!\/)[\w\-./?=&%#~+]*|https:\/\/[^\s<>"']+|mailto:[^\s<>"'
 
 function CheckedInput({ f, value, onChange }: { f: Extract<Field, { kind: "link" | "video" }>; value: string | null; onChange: (v: string | null) => void }) {
   const [text, setText] = useState(value ?? "");
+  const options = useContext(LinkOptions);
+  const listId = useMemo(() => `links-${Math.random().toString(36).slice(2, 8)}`, []);
   const ok = (v: string) => !v || (f.kind === "video" ? !!videoEmbed(v) : LINK_OK.test(v));
   const bad = !ok(text.trim());
   return (
     <label className="block">
       <span className="mb-1.5 block text-sm font-semibold text-ink-800">{f.label}</span>
-      <input value={text} maxLength={f.kind === "video" ? 300 : 500} aria-invalid={bad || undefined}
+      {f.kind === "link" && <datalist id={listId}>{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</datalist>}
+      <input value={text} maxLength={f.kind === "video" ? 300 : 500} aria-invalid={bad || undefined} list={f.kind === "link" ? listId : undefined}
         placeholder={f.kind === "video" ? "https://www.youtube.com/watch?v=…" : "/products/… or https://…"}
         onChange={(e) => { const v = e.target.value; setText(v); if (ok(v.trim())) onChange(v.trim() || null); }}
         className={`w-full rounded-xl border bg-white px-3 py-2.5 text-sm placeholder:text-ink-400 focus:outline-none ${bad ? "border-magenta-600" : "border-ink-200 focus:border-ink-900"}`} />
       <span className={`mt-1 block text-xs ${bad ? "text-magenta-600" : "text-ink-500"}`}>
         {bad ? (f.kind === "video" ? "That isn't a YouTube or Vimeo link. It won't be saved until it is." : "Use a page in your store (starting with /), https://, mailto: or tel:. It won't be saved until it's valid.")
-          : f.hint ?? (f.kind === "link" ? "A page in your store like /products/wool-hat, or an https:// address." : "")}
+          : f.hint ?? (f.kind === "link" ? "Pick one of your pages from the list, or type /products/…, or an https:// address." : "")}
       </span>
     </label>
   );
@@ -736,6 +854,70 @@ function ColourInput({ label, hint, value, theme, onChange }: { label: string; h
 type Revision = { id: string; at: string; kind: PageKind; by: string | null };
 const PUBLISH_WINDOW_MS = 5000; // the two page requests of one publish (same as the server)
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+
+function NewPagePanel({ count, onCreate, onCancel }: { count: number; onCreate: (title: string) => Promise<void>; onCancel: () => void }) {
+  const [title, setTitle] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const go = async (t: string) => {
+    if (!t.trim()) return;
+    setBusy(true); setErr("");
+    try { await onCreate(t.trim()); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="p-5">
+      <p className="text-base font-bold">Add a page</p>
+      <p className="mt-1 text-sm text-ink-500">A page of its own, such as About us, Delivery or Returns. You&apos;ll build it from sections, like the home page.</p>
+      <form onSubmit={(e) => { e.preventDefault(); go(title); }} className="mt-4">
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-semibold text-ink-800">Page name</span>
+          <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder="About us"
+            className="w-full rounded-xl border border-ink-200 px-3 py-2.5 text-sm focus:border-ink-900 focus:outline-none" />
+        </label>
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {["About us", "Contact", "Delivery", "Returns", "FAQ"].map((t) => (
+            <button key={t} type="button" onClick={() => setTitle(t)} className="rounded-full border border-ink-200 px-3 py-1 text-xs font-semibold text-ink-600 hover:border-ink-900 hover:text-ink-900">{t}</button>
+          ))}
+        </div>
+        {err && <p className="mt-3 text-sm text-magenta-600" role="alert">{err}</p>}
+        <div className="mt-5 flex items-center gap-2">
+          <button disabled={busy || !title.trim()} className="inline-flex items-center gap-2 rounded-xl bg-ink-900 px-4 py-2 text-sm font-bold text-white hover:bg-ink-700 disabled:opacity-40">{busy && <Spinner />}Create page</button>
+          <button type="button" onClick={onCancel} className="rounded-xl px-3 py-2 text-sm font-semibold text-ink-600 hover:bg-ink-100">Cancel</button>
+        </div>
+      </form>
+      <p className="mt-6 text-xs text-ink-400">{count} of {MAX_PAGES} pages used.</p>
+    </div>
+  );
+}
+
+function PagePanel({ title, published, slug, storeUrl, disabled, onTitle, onDelete }: {
+  kind: PageKind; title: string; published: boolean; slug: string; storeUrl: string; disabled: boolean;
+  onTitle: (t: string) => void; onDelete: () => void;
+}) {
+  const address = `/pages/${slug}`;
+  return (
+    <div className="p-5">
+      <p className="text-base font-bold">Page settings</p>
+      <label className="mt-4 block">
+        <span className="mb-1.5 block text-sm font-semibold text-ink-800">Page name</span>
+        <input value={title} disabled={disabled} maxLength={80} onChange={(e) => onTitle(e.target.value)}
+          className="w-full rounded-xl border border-ink-200 px-3 py-2.5 text-sm focus:border-ink-900 focus:outline-none disabled:bg-ink-50" />
+        <span className={`mt-1 block text-xs ${title.trim() ? "text-ink-500" : "text-magenta-600"}`}>{title.trim() ? "Shown as the page heading and in the browser tab." : "A page needs a name. It won't be saved until it has one."}</span>
+      </label>
+      <div className="mt-5">
+        <span className="mb-1.5 block text-sm font-semibold text-ink-800">Address</span>
+        <p className="rounded-xl bg-ink-50 px-3 py-2.5 font-mono text-sm">{address}</p>
+        <p className="mt-1 text-xs text-ink-500">{published
+          ? <>Live. <a className="font-semibold underline" href={`${storeUrl.replace(/\/$/, "")}${address}`} target="_blank" rel="noreferrer">Open it ↗</a></>
+          : "Not published yet: customers can't see it until you press Publish."}</p>
+      </div>
+      <p className="mt-5 rounded-xl bg-ink-50 p-3 text-xs leading-relaxed text-ink-600">To let customers find this page, select <b>Header</b> or <b>Footer</b> on the left and add a link to <b>{address}</b>.</p>
+      {!disabled && (
+        <button onClick={onDelete} className="mt-6 rounded-xl px-3 py-2 text-sm font-semibold text-magenta-600 hover:bg-magenta-600/10">Delete this page</button>
+      )}
+    </div>
+  );
+}
 
 function HistoryPanel({ storeId, canEdit, onRestore, onClose, onDiscard }: {
   storeId: string; canEdit: boolean; onRestore: (id: string, when: string) => void; onClose: () => void; onDiscard?: () => void;

@@ -5,7 +5,8 @@
  */
 import type { MyStore } from "@/lib/api";
 import type { Design } from "@/lib/design";
-import type { BlockType, PageDoc, PageKind, Section, SectionType } from "@/lib/pages";
+import { isCustom } from "@/lib/pages";
+import type { BlockType, FixedKind, PageDoc, PageKind, Section, SectionType } from "@/lib/pages";
 
 export type Field =
   | { key: string; label: string; kind: "text"; max: number; multiline?: boolean; inherit?: (s: MyStore) => string; hint?: string; placeholder?: string }
@@ -70,6 +71,32 @@ export const SECTIONS: Record<SectionType, SectionDef> = {
       { key: "intro", label: "Heading style", kind: "choice", options: [["title", "Title"], ["featured", "Featured product"], ["block", "Colour block"], ["statement", "Big statement"]], inherit: (_s, d) => d.sections.intro },
       { key: "card", label: "Product cards", kind: "choice", options: [["standard", "Standard"], ["editorial", "Editorial"], ["bold", "Bold"], ["framed", "Framed"], ["overlay", "Overlay"]], inherit: (_s, d) => d.sections.card },
       { key: "grid", label: "Grid", kind: "choice", options: [["comfortable", "Comfortable"], ["airy", "Airy"], ["dense", "Dense"], ["large", "Large"]], inherit: (_s, d) => d.sections.grid },
+    ],
+  },
+  product_main: {
+    label: "Product details", icon: "🛍", canHide: false,
+    about: "The product itself: photos, name, price, options and Add to cart. Every product page has it.",
+    fields: [
+      { key: "image_side", label: "Photos on the", kind: "choice", options: [["left", "Left"], ["right", "Right"]], default: "left" },
+      { key: "description", label: "Description", kind: "choice", options: [["beside", "Beside the price"], ["below", "Below, full width"]], default: "beside" },
+      { key: "back_link", label: "\u2039 All products link", kind: "choice", options: [["show", "Show"], ["hide", "Hide"]], default: "show" },
+    ],
+  },
+  related: {
+    label: "More products", icon: "🧺", canHide: true,
+    about: "Other products from the same category (or your newest ones), under the product.",
+    fields: [
+      { key: "heading", label: "Heading", kind: "text", max: 120, placeholder: "You may also like" },
+      { key: "count", label: "How many", kind: "choice", options: [["4", "4"], ["8", "8"]], default: "4" },
+    ],
+  },
+  collection_header: {
+    label: "Category heading", icon: "🏷", canHide: true,
+    about: "The category's name and number of items, at the top of every category page.",
+    fields: [
+      { key: "text", label: "Text under the name", kind: "text", max: 600, multiline: true, hint: "Shown on every category page." },
+      { key: "align", label: "Alignment", kind: "choice", options: ALIGN, default: "left" },
+      { key: "tone", label: "Background", kind: "choice", options: TONES, default: "plain" },
     ],
   },
   rich_text: {
@@ -161,6 +188,10 @@ export const BLOCK_DEFS: Record<BlockType, { label: string; title: (b: Record<st
     { key: "name", label: "Name", kind: "text", max: 80 },
     { key: "detail", label: "Detail", kind: "text", max: 80, placeholder: "Kathmandu, or what they bought" },
   ] },
+  link: { label: "Link", title: (b) => String(b.label || "Link"), fields: [
+    { key: "label", label: "Label", kind: "text", max: 40, placeholder: "About us" },
+    { key: "link", label: "Goes to", kind: "link" },
+  ] },
   question: { label: "Question", title: (b) => String(b.question || "Question"), fields: [
     { key: "question", label: "Question", kind: "text", max: 200 },
     { key: "answer", label: "Answer", kind: "text", max: 1500, multiline: true },
@@ -190,20 +221,31 @@ export const inheritLabel = (f: Extract<Field, { kind: "choice" }>, s: MyStore, 
 /* ---------------- page rules (same as KINDS in app/schemas/pages.py) ---------------- */
 
 export const MAX_SECTIONS = 40;
-export const PAGE_RULES: Record<PageKind, { allowed: SectionType[]; once: SectionType[]; required: SectionType[] }> = {
+const CONTENT: SectionType[] = ["rich_text", "image_text", "gallery", "testimonials", "faq", "video", "contact"];
+type Rules = { allowed: SectionType[]; once: SectionType[]; required: SectionType[] };
+/** Same rules as the server (KINDS in app/schemas/pages.py). */
+const RULES: Record<FixedKind | "page", Rules> = {
   layout: { allowed: ["announcement", "header", "footer", "main"], once: ["main", "header", "footer"], required: ["main"] },
-  home: { allowed: ["banner", "products", "rich_text", "image_text", "gallery", "testimonials", "faq", "video", "contact"], once: ["products"], required: ["products"] },
+  home: { allowed: ["banner", "products", ...CONTENT], once: ["products"], required: ["products"] },
+  product: { allowed: ["product_main", "related", ...CONTENT], once: ["product_main", "related"], required: ["product_main"] },
+  collection: { allowed: ["collection_header", "products", "banner", ...CONTENT], once: ["collection_header", "products"], required: ["products"] },
+  page: { allowed: ["banner", ...CONTENT], once: [], required: [] },
 };
+export const rulesFor = (kind: PageKind): Rules => RULES[isCustom(kind) ? "page" : kind];
+/** What the Add section menu offers on each page, in menu order. */
+export const bodyTypes = (kind: PageKind): SectionType[] =>
+  [...CONTENT, ...rulesFor(kind).allowed.filter((t) => !CONTENT.includes(t))].filter((t) => rulesFor(kind).allowed.includes(t));
+
 
 /** Why `type` can't be added to this page, or null if it can. */
 export function cannotAdd(kind: PageKind, type: SectionType, doc: PageDoc): string | null {
-  const r = PAGE_RULES[kind];
+  const r = rulesFor(kind);
   if (!r.allowed.includes(type)) return "Not on this page";
   if (r.once.includes(type) && doc.sections.some((s) => s.type === type)) return "Already on the page";
   if (doc.sections.length >= MAX_SECTIONS) return `A page can have up to ${MAX_SECTIONS} sections`;
   return null;
 }
-export const canRemove = (kind: PageKind, s: Section) => !PAGE_RULES[kind].required.includes(s.type);
+export const canRemove = (kind: PageKind, s: Section) => !rulesFor(kind).required.includes(s.type);
 export const canDuplicate = (kind: PageKind, s: Section, doc: PageDoc) => !cannotAdd(kind, s.type, doc);
 
 /** A fresh id that matches the server's pattern ^[a-z0-9_-]{1,24}$ and isn't used yet. */
@@ -216,8 +258,6 @@ export function newId(type: SectionType, doc: PageDoc): string {
 }
 
 /** Which page a new section of this type goes on, for each group of the list. */
-export const GROUP_TYPES: Record<"top" | "home" | "bottom", { kind: PageKind; types: SectionType[] }> = {
-  top: { kind: "layout", types: ["announcement", "header"] },
-  home: { kind: "home", types: ["rich_text", "image_text", "gallery", "testimonials", "faq", "video", "contact", "banner", "products"] },
-  bottom: { kind: "layout", types: ["announcement", "footer"] },
-};
+/** The three groups in the section list: top and bottom of every page (layout), and the page itself. */
+export type Group = "top" | "body" | "bottom";
+

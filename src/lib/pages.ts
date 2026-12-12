@@ -27,6 +27,9 @@ export type SectionSettings = {
   faq: { heading?: Opt<string>; tone?: Opt<Tone> };
   video: { heading?: Opt<string>; url?: Opt<string>; caption?: Opt<string> };
   contact: { heading?: Opt<string>; body?: Opt<string>; phone?: Opt<string>; whatsapp?: Opt<string>; email?: Opt<string>; address?: Opt<string>; hours?: Opt<string>; tone?: Opt<Tone> };
+  product_main: { image_side?: Opt<"left" | "right">; back_link?: Opt<"show" | "hide">; description?: Opt<"below" | "beside"> };
+  related: { heading?: Opt<string>; count?: Opt<"4" | "8"> };
+  collection_header: { align?: Opt<"left" | "center">; tone?: Opt<Tone>; text?: Opt<string> };
 };
 export type Tone = "plain" | "soft" | "brand";
 
@@ -35,38 +38,62 @@ export type BlockSettings = {
   image: { image_url?: Opt<string>; caption?: Opt<string>; link?: Opt<string> };
   quote: { quote?: Opt<string>; name?: Opt<string>; detail?: Opt<string> };
   question: { question?: Opt<string>; answer?: Opt<string> };
+  link: { label?: Opt<string>; link?: Opt<string> };
 };
 export type BlockType = keyof BlockSettings;
 export type Block<T extends BlockType = BlockType> = { [K in T]: { id: string; type: K; settings?: BlockSettings[K] } }[T];
 /** Which item type each section holds, and how many at most (same limits as the server). */
 export const BLOCKS: Partial<Record<SectionType, { type: BlockType; max: number }>> = {
   gallery: { type: "image", max: 12 }, testimonials: { type: "quote", max: 12 }, faq: { type: "question", max: 20 },
+  header: { type: "link", max: 8 }, footer: { type: "link", max: 12 },
 };
+
+/** Menu links with both a label and a link (half-filled ones aren't shown). */
+export function menuLinks(s: Section): { id: string; label: string; link: string }[] {
+  return (s.blocks ?? []).flatMap((b) => (b.type === "link" && b.settings?.label && b.settings?.link ? [{ id: b.id, label: b.settings.label, link: b.settings.link }] : []));
+}
+/** A link inside the store gets the store's address prefix; outside links stay as they are. */
+export const storeHref = (link: string, prefix: string) => (link.startsWith("/") ? `${prefix}${link}` : link);
 export type SectionType = keyof SectionSettings;
 export type Section<T extends SectionType = SectionType> = { [K in T]: { id: string; type: K; hidden?: boolean; show_on?: Device | null; settings?: SectionSettings[K]; blocks?: Block[] } }[T];
 /** Where a section shows: null = every screen. Phones are below 768px wide. */
 export type Device = "desktop" | "mobile";
-export type PageKind = "layout" | "home";
+/** Fixed pages, plus pages the seller adds ("p:about"). */
+export type FixedKind = "layout" | "home" | "product" | "collection";
+export type PageKind = FixedKind | `p:${string}`;
+export const isCustom = (k: string): k is `p:${string}` => k.startsWith("p:");
 /** Site-wide look set in the site editor (layout page only). Empty values follow Brand and theme. */
 export type PageStyles = { primary?: string | null; tokens?: Partial<Record<keyof import("./design").Tokens, string | number | null>> };
-export type PageDoc = { version: number; sections: Section[]; styles?: PageStyles | null };
+export type PageDoc = { version: number; sections: Section[]; styles?: PageStyles | null; title?: string | null };
 
 const doc = (sections: [string, SectionType][]): PageDoc => ({ version: 1, sections: sections.map(([id, type]) => ({ id, type }) as Section) });
-export const DEFAULT_PAGES: Record<PageKind, PageDoc> = {
+export const DEFAULT_PAGES: Record<FixedKind, PageDoc> = {
   layout: doc([["announcement", "announcement"], ["header", "header"], ["main", "main"], ["footer", "footer"]]),
   home: doc([["banner", "banner"], ["products", "products"]]),
+  product: doc([["product", "product_main"]]),
+  collection: doc([["heading", "collection_header"], ["products", "products"]]),
 };
 
 /** The published page for this store. Any failure falls back to the defaults: a page problem never takes a store down. */
-export async function loadPage(kind: PageKind, ctx: { host: string; slug: string | null }, draft?: string | null): Promise<PageDoc> {
+export async function loadPage(kind: FixedKind, ctx: { host: string; slug: string | null }, draft?: string | null): Promise<PageDoc> {
+  return (await fetchPage(kind, ctx, draft)) ?? DEFAULT_PAGES[kind];
+}
+
+/** A page the seller added, or null when there's no such page (or it isn't published yet). */
+export async function loadCustomPage(name: string, ctx: { host: string; slug: string | null }, draft?: string | null): Promise<PageDoc | null> {
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/.test(name)) return null;
+  return fetchPage(`p:${name}`, ctx, draft);
+}
+
+async function fetchPage(kind: PageKind, ctx: { host: string; slug: string | null }, draft?: string | null): Promise<PageDoc | null> {
   try {
     const headers: Record<string, string> = ctx.slug ? { "X-Store-Slug": ctx.slug } : { "X-Store-Host": ctx.host };
     if (draft) headers["X-Page-Draft"] = draft; // the editor's preview: unpublished changes
     const r = await fetch(`${SERVER_API}/v1/public/pages/${kind}`, { headers, cache: "no-store" });
     const d = r.ok ? ((await r.json()) as PageDoc) : null;
-    return d && Array.isArray(d.sections) ? d : DEFAULT_PAGES[kind];
+    return d && Array.isArray(d.sections) ? d : null;
   } catch {
-    return DEFAULT_PAGES[kind];
+    return null;
   }
 }
 
