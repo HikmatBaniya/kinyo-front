@@ -2,6 +2,7 @@ import { Placeholder } from "@/components/ui";
 import { Product, formatPrice, mediaUrl } from "@/lib/api";
 import { Design, IMAGE, headingFont } from "@/lib/design";
 import QuickAdd from "./QuickAdd";
+import { HeartButton } from "./Wishlist";
 
 export function summary(p: Product) {
   const prices = p.variants.map((v) => Number(v.price));
@@ -12,7 +13,20 @@ export function summary(p: Product) {
   };
 }
 
-export default function ProductCard({ p, design, currency, prefix = "" }: { p: Product; design: Design; currency: string; prefix?: string }) {
+type CardProps = { p: Product; design: Design; currency: string; prefix?: string };
+
+/** The heart floats over the photo's top-right corner; it is a sibling of the card link, never inside it. */
+export default function ProductCard(props: CardProps) {
+  const inset = props.design.sections.card === "framed" ? "right-5 top-5" : "right-2 top-2";
+  return (
+    <div className="relative h-full">
+      <CardBody {...props} />
+      <HeartButton slug={props.p.slug} title={props.p.title} className={`absolute z-10 ${inset}`} />
+    </div>
+  );
+}
+
+function CardBody({ p, design, currency, prefix = "" }: CardProps) {
   const s = summary(p);
   const variant = design.sections.card;
   const font = headingFont();
@@ -38,7 +52,7 @@ export default function ProductCard({ p, design, currency, prefix = "" }: { p: P
       <div className="group flex flex-col overflow-hidden rounded-md border-2 border-ink-900 bg-surface">
         <a href={href} className={`relative block ${shape} overflow-hidden bg-ink-100`}>{img}
           <span className="tnum absolute bottom-0 left-0 px-3 py-1 text-sm font-extrabold" style={{ background: "var(--accent)", color: "var(--on-accent)" }}>{price}</span>
-          {s.soldOut && <span className="absolute right-2 top-2 rounded bg-ink-900 px-2 py-0.5 text-xs font-bold text-surface">SOLD OUT</span>}
+          {s.soldOut && <span className="absolute left-2 top-2 rounded bg-ink-900 px-2 py-0.5 text-xs font-bold text-surface">SOLD OUT</span>}
         </a>
         <div className="flex flex-1 flex-col justify-between gap-2 p-3">
           <h2 className={`line-clamp-2 ${font} font-bold leading-snug`}>{p.title}</h2>

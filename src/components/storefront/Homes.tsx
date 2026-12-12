@@ -1,6 +1,7 @@
 import { Product, Store, formatPrice, mediaUrl } from "@/lib/api";
 import { CardVariant, Design, GridVariant, headingFont, headingWeight, isSerif } from "@/lib/design";
 import ProductCard from "./Cards";
+import { HeartButton } from "./Wishlist";
 import SectionFrame from "./SectionFrame";
 import { CONTENT, hasContent } from "./ContentSections";
 import { DEFAULT_PAGES, PageDoc, designFor, storeFor } from "@/lib/pages";
@@ -66,7 +67,8 @@ function FeaturedIntro({ store, products, q, design, prefix, toolbar, narrowed }
   return (
     <>
       {hero && (
-        <a href={`${prefix}/products/${hero.slug}`} className="group mb-16 grid items-center gap-8 md:grid-cols-[1.2fr_1fr]">
+        <div className="relative mb-16">
+        <a href={`${prefix}/products/${hero.slug}`} className="group grid items-center gap-8 md:grid-cols-[1.2fr_1fr]">
           <div className="aspect-[4/5] overflow-hidden bg-ink-100 md:aspect-[5/6]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {hero.images[0] && <img src={mediaUrl(hero.images[0])} alt={hero.title} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />}
@@ -78,6 +80,9 @@ function FeaturedIntro({ store, products, q, design, prefix, toolbar, narrowed }
             <span className="mt-6 inline-block border-b-2 pb-0.5 text-sm font-semibold" style={{ borderColor: "var(--brand-ink)", color: "var(--brand-ink)" }}>Shop this piece</span>
           </div>
         </a>
+        {/* top-left: that is the photo's corner both when it sits above the text (phone) and beside it (desktop) */}
+        <HeartButton slug={hero.slug} title={hero.title} className="absolute left-3 top-3 z-10" />
+        </div>
       )}
       <h2 className={`${toolbar ? "mb-5" : "mb-8"} text-center ${font} text-2xl`}>{q ? `Results for “${q}”` : "The collection"}</h2>
       {q && <p className="-mt-3 mb-8 text-center text-sm text-ink-500">{count(products.length)} · <a href={`${prefix}/`} className="font-medium underline">Clear search</a></p>}

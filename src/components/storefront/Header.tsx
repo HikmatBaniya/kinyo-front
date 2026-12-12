@@ -3,6 +3,7 @@ import { Store, mediaUrl } from "@/lib/api";
 import { Design, headingFont, headingWeight } from "@/lib/design";
 import { useCart } from "./CartProvider";
 import Search from "./Search";
+import { HeartIcon, useWishlist } from "./Wishlist";
 import { usePrefix } from "./StorePrefix";
 
 const CartIcon = () => (<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 4h2l2.4 11h10.2L20 7H6.2M9 20a1 1 0 100-2 1 1 0 000 2zM17 20a1 1 0 100-2 1 1 0 000 2z" /></svg>);
@@ -30,11 +31,16 @@ function Brand({ store, design, onBrand }: { store: Store; design: Design; onBra
 
 function CartLink({ onBrand }: { onBrand?: boolean }) {
   const { count } = useCart();
+  const { slugs } = useWishlist();
   const prefix = usePrefix();
   const tone = onBrand ? "hover:bg-white/15" : "hover:bg-ink-100";
   return (
     <span className="flex items-center" style={onBrand ? { color: "var(--on-brand)" } : undefined}>
     <a href={`${prefix}/track`} className={`mr-1 hidden rounded-full px-3 py-2 text-sm font-medium md:inline ${onBrand ? "opacity-90" : "text-ink-600"} ${tone}`}>Track order</a>
+    <a href={`${prefix}/wishlist`} aria-label={`Wishlist, ${slugs.length} saved`} className={`relative mr-1 inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold ${onBrand ? "" : "text-ink-900"} ${tone}`}>
+      <HeartIcon /><span className="hidden lg:inline">Wishlist</span>
+      {slugs.length > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full px-1 text-xs font-bold" style={{ background: "var(--accent)", color: "var(--on-accent)" }}>{slugs.length}</span>}
+    </a>
     <a href={`${prefix}/cart`} aria-label={`Cart, ${count} items`} className={`relative inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold ${onBrand ? "" : "text-ink-900"} ${tone}`}>
       <CartIcon /><span className="hidden sm:inline">Cart</span>
       {count > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full px-1 text-xs font-bold" style={{ background: "var(--accent)", color: "var(--on-accent)" }}>{count}</span>}

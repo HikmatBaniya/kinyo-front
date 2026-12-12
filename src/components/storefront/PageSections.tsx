@@ -10,6 +10,7 @@ import { PageDoc, Section, designFor, menuLinks, storeFor, storeHref } from "@/l
 import { Banner, Grid } from "./Homes";
 import { CONTENT, hasContent } from "./ContentSections";
 import SectionFrame from "./SectionFrame";
+import { WishlistToggle } from "./Wishlist";
 
 const external = (link: string) => /^https:\/\//.test(link);
 const linkProps = (link: string) => (external(link) ? { target: "_blank", rel: "noopener noreferrer" } : {});
@@ -94,6 +95,7 @@ function ProductMain({ s, store, p, prefix }: { s: Extract<Section, { type: "pro
           <h1 className="text-4xl font-bold leading-tight">{p.title}</h1>
           {p.short_description && <p className="mt-2 text-lg text-ink-600">{p.short_description}</p>}
           <div className="mt-5"><VariantPicker variants={p.variants} currency={store.currency} /></div>
+          <div className="mt-4"><WishlistToggle slug={p.slug} title={p.title} /></div>
           {!below && p.description && <p className="mt-8 max-w-prose whitespace-pre-line border-t border-ink-100 pt-6 leading-relaxed text-ink-700">{p.description}</p>}
         </div>
       </div>
