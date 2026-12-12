@@ -6,7 +6,7 @@ import { Badge, Button, PageHeader, Skel } from "@/components/ui";
 import { MyStore } from "@/lib/api";
 import { LAST_STORE, call, useBusy, useLoad } from "@/lib/client";
 import { dash, storefrontLabel, storefrontUrl } from "@/lib/routes";
-import PlanSummary, { PremiumTag } from "@/components/PlanSummary";
+import { PremiumTag } from "@/components/PlanSummary";
 import { locked, useStorePlan } from "@/lib/plans";
 
 type Form = { name: string; fee: string; free: string };
@@ -69,7 +69,6 @@ export default function Settings() {
       {note && !note.ok && <p role="alert" className="mb-4 rounded-xl bg-magenta-100 px-3.5 py-2.5 text-sm text-magenta-600 sm:hidden">{note.text}</p>}
       {!owner && <p className="mb-5 rounded-xl bg-ink-100 px-3.5 py-2.5 text-sm text-ink-600">You&apos;re a {store.role} here. Only the owner can change these settings.</p>}
 
-      {plan && <div className="mb-5"><Group title="Plan"><PlanSummary plan={plan} /></Group></div>}
       <form onSubmit={save} className="space-y-5">
         <fieldset disabled={!owner}>
           <Group title="Store">
@@ -98,7 +97,7 @@ export default function Settings() {
             <Row label="Delivery charge" hint="Added to every order at checkout.">
               <Money value={f.fee} onChange={set("fee")} />
             </Row>
-            <Row label="Free delivery over" hint={noFree ? "Not part of your plan. You can still clear an amount you set before." : "Leave empty to always charge delivery."}>
+            <Row label="Free delivery over" hint={noFree ? "Not part of your plan (see Billing). You can still clear an amount you set before." : "Leave empty to always charge delivery."}>
               {noFree && <span className="mb-1.5 block"><PremiumTag /></span>}
               <Money value={f.free} onChange={set("free")} placeholder="No free delivery" disabled={noFree && !f.free} />
             </Row>

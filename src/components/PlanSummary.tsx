@@ -44,7 +44,6 @@ export default function PlanSummary({ plan }: { plan: StorePlan }) {
           </li>
         ))}
       </ul>
-      <p className="mt-4 text-xs text-ink-500">To change your plan, contact the Kinyo team.</p>
     </div>
   );
 }

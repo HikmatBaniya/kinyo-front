@@ -6,6 +6,7 @@ import SalesChart, { Point } from "@/components/SalesChart";
 import StatusAction from "@/components/admin/StatusAction";
 import StorePlanPanel from "@/components/admin/StorePlanPanel";
 import { StorePlan } from "@/lib/plans";
+import { Activity, detail, verb, when } from "@/lib/activity";
 import { Avatar, Badge, Empty, ErrorText, Panel, Pills, SkelChart, SkelRows, StatTiles } from "@/components/ui";
 import { formatPrice, mediaUrl } from "@/lib/api";
 import { dash, storefrontLabel, storefrontUrl } from "@/lib/routes";
@@ -34,6 +35,7 @@ export default function AdminStoreDetail() {
   const { id } = useParams<{ id: string }>();
   const [days, setDays] = useState(30);
   const { data: d, error, reload } = useLoad(() => call<Detail>(`/admin/stores/${id}/detail?days=${days}`), [id, days]);
+  const { data: log } = useLoad(() => call<Activity[]>(`/admin/activity?target_id=${id}&limit=10`), [id, d]);
   const s = d?.store, p = d?.period, a = d?.all_time;
 
   return (
@@ -138,6 +140,19 @@ export default function AdminStoreDetail() {
           </Panel>
         </div>
       </div>
+      <Panel className="mt-6 overflow-hidden">
+        <h3 className="px-5 pb-3 pt-5 font-display text-lg font-bold">Admin history</h3>
+        {!log ? <SkelRows rows={2} avatar={false} label="Loading history" /> : log.length === 0 ? <p className="px-5 pb-5 text-sm text-ink-500">No admin changes yet.</p> : (
+          <ol className="divide-y divide-ink-100">
+            {log.map((x) => (
+              <li key={x.id} className="flex flex-wrap gap-x-3 px-5 py-3 text-sm">
+                <span className="w-40 shrink-0 text-xs text-ink-500">{when(x.created_at)}</span>
+                <span className="flex-1"><b>{x.actor_name}</b> {verb(x).replace(/ store$| of$/, "")}{detail(x) && <span className="text-ink-500"> · {detail(x)}</span>}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </Panel>
     </Shell>
   );
 }
