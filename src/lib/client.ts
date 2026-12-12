@@ -58,14 +58,32 @@ export async function uploadImage(file: File, storeId: string): Promise<string> 
   return data.url as string;
 }
 
-/** Loads the signed-in user or redirects to /login. */
+const USER_CHANGED = "kinyo:user";
+
+/** Tell every useUser() on the page (the sidebar, the profile page) that the account changed. */
+export function userChanged(u: User) { window.dispatchEvent(new CustomEvent<User>(USER_CHANGED, { detail: u })); }
+
+/** Loads the signed-in user or redirects to /login. Updates when userChanged() is called. */
 export function useUser() {
   const [user, setUser] = useState<User | null>(null);
   useEffect(() => {
     if (!getToken()) { window.location.href = dash("/login"); return; }
     call<User>("/auth/me").then(setUser).catch(() => { setToken(null); window.location.href = dash("/login"); });
+    const on = (e: Event) => setUser((e as CustomEvent<User>).detail);
+    window.addEventListener(USER_CHANGED, on);
+    return () => window.removeEventListener(USER_CHANGED, on);
   }, []);
   return user;
+}
+
+/** Upload a new profile photo; the server crops it square and sets it straight away. */
+export async function uploadAvatar(file: File): Promise<User> {
+  const fd = new FormData();
+  fd.append("file", file);
+  const r = await fetch(`${BROWSER_API}/v1/auth/me/avatar`, { method: "POST", headers: { Authorization: `Bearer ${getToken()}` }, body: fd });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ApiError(r.status, typeof data.detail === "string" ? data.detail : "Upload failed");
+  return data as User;
 }
 
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {

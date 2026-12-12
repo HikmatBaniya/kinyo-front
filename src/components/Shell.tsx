@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Logo from "./Logo";
+import UserAvatar from "./UserAvatar";
 import CreateStoreDialog, { openCreateStore } from "./CreateStoreDialog";
 import { Skel, SkelTiles } from "./ui";
 import { dash, storefrontUrl } from "@/lib/routes";
@@ -256,7 +257,6 @@ export default function Shell({ children, storeId, path, title }: { children: Re
   const base = dash(`/store/${navId}`);
   const here = path ?? "";
   const inStore = !!storeId;
-  const initials = user.full_name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
   const Item = ({ href, label, icon, active, badge }: { href: string; label: string; icon: keyof typeof I; active: boolean; badge?: number }) => (
     <a href={href} aria-current={active ? "page" : undefined}
@@ -268,7 +268,7 @@ export default function Shell({ children, storeId, path, title }: { children: Re
   );
   const section = (t: string) => <p className="px-3 pb-2 pt-6 text-[11px] font-bold uppercase tracking-[0.14em] text-ink-500">{t}</p>;
   const is = (seg: string) => inStore && here.endsWith(seg);
-  const pageName = title ?? (is("/orders") ? "Orders" : is("/analytics") ? "Analytics" : is("/products") ? "Products" : is("/categories") ? "Categories" : is("/customers") ? "Customers" : is("/team") ? "Team" : is("/brand") ? "Brand and theme" : is("/settings") ? "Settings" : is("/billing") ? "Billing" : storeId ? "Home" : here === "/admin" ? "Platform overview" : here === "/admin/stores" ? "Platform stores" : here === "/admin/plans" ? "Plans" : here === "/admin/users" ? "Users" : here === "/admin/activity" ? "Activity" : here === "/admin/settings" ? "Platform settings" : "All stores");
+  const pageName = title ?? (is("/orders") ? "Orders" : is("/analytics") ? "Analytics" : is("/products") ? "Products" : is("/categories") ? "Categories" : is("/customers") ? "Customers" : is("/team") ? "Team" : is("/brand") ? "Brand and theme" : is("/settings") ? "Settings" : is("/billing") ? "Billing" : storeId ? "Home" : here === "/admin" ? "Platform overview" : here === "/admin/stores" ? "Platform stores" : here === "/admin/plans" ? "Plans" : here === "/admin/users" ? "Users" : here === "/admin/activity" ? "Activity" : here === "/admin/settings" ? "Platform settings" : here === "/profile" ? "Profile" : "All stores");
 
   // First visit with no store yet: a menu with nothing in it only distracts, so show a slim top bar
   // and give the onboarding the full width. The sidebar appears once the first store exists.
@@ -278,11 +278,13 @@ export default function Shell({ children, storeId, path, title }: { children: Re
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-ink-200/70 bg-ink-50/90 px-4 backdrop-blur sm:px-8">
           <a href={dash("/")} aria-label="Kinyo home"><Logo /></a>
           <div className="flex items-center gap-2">
-            <span className="hidden text-right sm:block">
-              <span className="block text-sm font-semibold leading-tight text-ink-900">{user.full_name}</span>
-              <span className="block text-xs text-ink-500">{user.email}</span>
-            </span>
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-marigold-500 text-xs font-extrabold text-ink-950">{initials}</span>
+            <a href={dash("/profile")} title="Your profile" className="flex items-center gap-2 rounded-xl p-1 pr-1.5 hover:bg-ink-100">
+              <span className="hidden text-right sm:block">
+                <span className="block text-sm font-semibold leading-tight text-ink-900">{user.full_name}</span>
+                <span className="block text-xs text-ink-500">{user.email}</span>
+              </span>
+              <UserAvatar user={user} size={36} />
+            </a>
             <button onClick={() => { setToken(null); window.location.href = dash("/login"); }} aria-label="Log out" title="Log out" className="rounded-lg p-2 text-ink-500 hover:bg-ink-100 hover:text-ink-900"><Icon d={I.out} /></button>
           </div>
         </header>
@@ -339,8 +341,10 @@ export default function Shell({ children, storeId, path, title }: { children: Re
           </>}
         </nav>
         <div className="relative m-3 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-2.5">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-marigold-500 text-xs font-extrabold text-ink-950">{initials}</span>
-          <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-white">{user.full_name}</p><p className="truncate text-xs text-ink-400">{user.email}</p></div>
+          <a href={dash("/profile")} title="Your profile" className={`flex min-w-0 flex-1 items-center gap-3 rounded-xl p-0.5 hover:bg-white/5 ${here === "/profile" ? "ring-1 ring-marigold-500/60" : ""}`}>
+            <UserAvatar user={user} size={36} />
+            <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-white">{user.full_name}</p><p className="truncate text-xs text-ink-400">{user.email}</p></div>
+          </a>
           <button onClick={() => { setToken(null); window.location.href = dash("/login"); }} aria-label="Log out" title="Log out" className="rounded-lg p-2 text-ink-400 hover:bg-white/10 hover:text-white"><Icon d={I.out} /></button>
         </div>
       </aside>

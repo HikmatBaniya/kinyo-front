@@ -39,7 +39,10 @@ export type Invitation = {
   last_sent_at: string | null; send_count: number; email_error: string | null; invited_by_name: string | null; link: string | null;
 };
 export type AddMemberResult = { kind: "added" | "invited"; member: Member | null; invitation: Invitation | null; email_sent: boolean };
-export type User = { id: string; email: string; full_name: string; is_platform_admin: boolean };
+export type User = {
+  id: string; email: string; full_name: string; is_platform_admin: boolean;
+  avatar_url: string | null; has_password: boolean; google_linked: boolean; password_changed_at: string | null; created_at: string | null;
+};
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
