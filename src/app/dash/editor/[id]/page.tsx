@@ -17,6 +17,8 @@ type PageState = { kind: PageKind; draft: PageDoc; published: PageDoc; version: 
 type Status = "idle" | "pending" | "saving" | "error" | "conflict";
 const KINDS: PageKind[] = ["layout", "home"];
 const SAVE_DELAY = 700;
+const MERGE_MS = 1500; // edits to one section this close together undo as one step
+const MAX_UNDO = 100;
 // An empty value (null) means the same as no value: "follow the theme".
 const same = (a: unknown, b: unknown) => JSON.stringify(a, dropNull) === JSON.stringify(b, dropNull);
 function dropNull(_k: string, v: unknown) { return v === null ? undefined : v; }
@@ -37,6 +39,7 @@ export default function SiteEditor() {
   const [publishing, setPublishing] = useState(false);
   const [notice, setNotice] = useState("");
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const [showHistory, setShowHistory] = useState(false);
   const [token, setTok] = useState<string | null>(null);
   const [onPage, setOnPage] = useState<Set<string>>(new Set());
   const frame = useRef<HTMLIFrameElement>(null);
@@ -70,6 +73,7 @@ export default function SiteEditor() {
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frame.current?.contentWindow || e.origin !== origin || e.data?.ns !== EDITOR_NS) return;
       if (e.data.type === "select" && typeof e.data.id === "string") setSelected(e.data.id);
+      if (e.data.type === "key" && (e.data.action === "undo" || e.data.action === "redo")) keys.current[e.data.action as "undo" | "redo"]();
       if (e.data.type === "ready" && Array.isArray(e.data.sections)) setOnPage(new Set(e.data.sections.map((s: { id: string }) => s.id)));
     };
     window.addEventListener("message", onMessage);
@@ -114,14 +118,50 @@ export default function SiteEditor() {
     }
   }, [save]);
 
+  // ---------- undo and redo ----------
+  // Snapshots of both drafts. Quick edits to the same thing (typing in one section) count as one step.
+  type Snap = Record<PageKind, PageDoc>;
+  const past = useRef<Snap[]>([]);
+  const future = useRef<Snap[]>([]);
+  const lastEdit = useRef<{ key: string; at: number } | null>(null);
+  const [, setHistTick] = useState(0);
+  const snap = (): Snap | null => { const c = pagesRef.current; return c && { layout: c.layout.draft, home: c.home.draft }; };
+  const record = (key?: string) => {
+    const now = Date.now();
+    if (key && lastEdit.current?.key === key && now - lastEdit.current.at < MERGE_MS) { lastEdit.current.at = now; return; }
+    lastEdit.current = key ? { key, at: now } : null;
+    const s = snap(); if (!s) return;
+    past.current.push(s); if (past.current.length > MAX_UNDO) past.current.shift();
+    future.current = [];
+    setHistTick((t) => t + 1);
+  };
+  /** Put both drafts back to a snapshot and save the pages that changed. */
+  const applySnap = (to: Snap) => {
+    const cur = pagesRef.current; if (!cur) return;
+    setPages((p) => p && { layout: { ...p.layout, draft: to.layout }, home: { ...p.home, draft: to.home } });
+    for (const k of KINDS) if (!same(cur[k].draft, to[k])) schedule(k);
+    setNotice(""); setError("");
+  };
+  const step = (from: React.MutableRefObject<Snap[]>, to: React.MutableRefObject<Snap[]>) => {
+    const target = from.current.pop(); const now = snap();
+    if (!target || !now) return;
+    to.current.push(now); lastEdit.current = null;
+    applySnap(target);
+    setHistTick((t) => t + 1);
+  };
+  const undo = () => step(past, future);
+  const redo = () => step(future, past);
+
   /** Change one page's section list; every edit goes through here and is autosaved. */
-  const mutate = (kind: PageKind, change: (list: Section[]) => Section[]) => {
+  const mutate = (kind: PageKind, change: (list: Section[]) => Section[], key?: string) => {
+    record(key);
     setPages((cur) => cur && { ...cur, [kind]: { ...cur[kind], draft: { ...cur[kind].draft, sections: change(cur[kind].draft.sections) } } });
     setNotice(""); setError("");
     schedule(kind);
   };
   /** Change the whole site's look (stored on the layout page). Empty everywhere → no styles at all. */
   const setStyles = (change: (st: PageStyles) => PageStyles) => {
+    record("styles");
     setPages((cur) => {
       if (!cur) return cur;
       const next = change(cur.layout.draft.styles ?? {});
@@ -132,7 +172,8 @@ export default function SiteEditor() {
     setNotice(""); setError("");
     schedule("layout");
   };
-  const update = (kind: PageKind, sid: string, change: (s: Section) => Section) => mutate(kind, (l) => l.map((s) => (s.id === sid ? change(s) : s)));
+  const update = (kind: PageKind, sid: string, change: (s: Section) => Section) =>
+    mutate(kind, (l) => l.map((s) => (s.id === sid ? change(s) : s)), `${kind}:${sid}`);
   const move = (kind: PageKind, from: number, to: number) => mutate(kind, (l) => {
     if (to < 0 || to >= l.length) return l;
     const next = [...l]; const [item] = next.splice(from, 1); next.splice(to, 0, item); return next;
@@ -168,9 +209,62 @@ export default function SiteEditor() {
   };
   const remove = (kind: PageKind, sid: string) => {
     const s = pagesRef.current![kind].draft.sections.find((x) => x.id === sid);
-    if (!s || !window.confirm(`Remove the ${SECTIONS[s.type]?.label ?? "section"} section? You can't undo this yet. (Hiding it keeps its settings.)`)) return;
+    if (!s) return;
     mutate(kind, (l) => l.filter((x) => x.id !== sid));
     setSelected(null);
+    setNotice(`Removed the ${SECTIONS[s.type]?.label ?? ""} section. Press Undo (Ctrl+Z) to bring it back.`);
+  };
+
+  // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y (Cmd on Mac). Inside a text box the browser's own text undo wins.
+  const keys = useRef({ undo, redo });
+  keys.current = { undo, redo };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      const k = e.key.toLowerCase();
+      if (k === "z" && !e.shiftKey) { e.preventDefault(); keys.current.undo(); }
+      else if ((k === "z" && e.shiftKey) || k === "y") { e.preventDefault(); keys.current.redo(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  /** Throw away unpublished changes: both drafts go back to what customers see. Undo brings them back. */
+  const discard = () => {
+    const cur = pagesRef.current; if (!cur) return;
+    if (!window.confirm("Discard all changes since your last publish? You can still undo this.")) return;
+    record();
+    applySnap({ layout: cur.layout.published, home: cur.home.published });
+    setNotice("Changes discarded. Your draft matches the live store again.");
+  };
+
+  /** Load an earlier published version into the draft. Nothing goes live until Publish. */
+  const restore = async (revisionId: string, when: string) => {
+    setError(""); setNotice("");
+    try {
+      const point = await call<Snap>(`/store/pages/history/${revisionId}`, { storeId: id });
+      record();
+      applySnap(point);
+      setSelected(null); setShowHistory(false);
+      setNotice(`Loaded the version from ${when} into your draft. Press Publish to make it live, or Undo to go back.`);
+    } catch (e) { setError((e as Error).message); }
+  };
+
+  /** After a conflict: take the newest version number and save this draft over the other person's. */
+  const keepMine = async () => {
+    setError("");
+    try {
+      for (const k of KINDS) {
+        if (status[k] !== "conflict") continue;
+        const r = await call<PageState>(`/store/pages/${k}`, { storeId: id });
+        setPages((p) => p && { ...p, [k]: { ...r, draft: p[k].draft } });
+        pagesRef.current = pagesRef.current && { ...pagesRef.current, [k]: { ...r, draft: pagesRef.current[k].draft } };
+        setStatus((st) => ({ ...st, [k]: "idle" }));
+        await save(k);
+      }
+    } catch (e) { setError((e as Error).message); }
   };
 
   const publish = async () => {
@@ -236,7 +330,16 @@ export default function SiteEditor() {
               className={`rounded-lg px-3 py-1 text-xs font-semibold ${device === d ? "bg-white shadow-sm" : "text-ink-500 hover:text-ink-900"}`}>{d === "desktop" ? "Desktop" : "Phone"}</button>
           ))}
         </div>
-        <a href={storefrontUrl(store.slug)} target="_blank" rel="noreferrer" className="ml-auto hidden rounded-lg px-3 py-2 text-sm font-semibold text-ink-600 hover:bg-ink-100 sm:block md:ml-0">View live ↗</a>
+        <div className="ml-auto flex items-center gap-0.5 md:ml-0">
+          <button onClick={undo} disabled={!canEdit || !past.current.length} title="Undo (Ctrl+Z)" aria-label="Undo"
+            className="rounded-lg px-2.5 py-2 text-base text-ink-600 hover:bg-ink-100 disabled:opacity-30 disabled:hover:bg-transparent">↶</button>
+          <button onClick={redo} disabled={!canEdit || !future.current.length} title="Redo (Ctrl+Shift+Z)" aria-label="Redo"
+            className="rounded-lg px-2.5 py-2 text-base text-ink-600 hover:bg-ink-100 disabled:opacity-30 disabled:hover:bg-transparent">↷</button>
+          <button onClick={() => setShowHistory((v) => !v)} aria-pressed={showHistory}
+            className={`rounded-lg px-3 py-2 text-sm font-semibold ${showHistory ? "bg-ink-900 text-white" : "text-ink-600 hover:bg-ink-100"}`}>History</button>
+          {canEdit && unpublished && <button onClick={discard} className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-ink-600 hover:bg-ink-100 xl:block">Discard changes</button>}
+        </div>
+        <a href={storefrontUrl(store.slug)} target="_blank" rel="noreferrer" className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-ink-600 hover:bg-ink-100 sm:block">View live ↗</a>
         <button onClick={publish} disabled={!canEdit || publishing || !unpublished}
           className="inline-flex items-center gap-2 rounded-xl bg-ink-900 px-4 py-2 text-sm font-bold text-white hover:bg-ink-700 disabled:opacity-40">
           {publishing && <Spinner />}{publishing ? "Publishing…" : "Publish"}
@@ -244,7 +347,10 @@ export default function SiteEditor() {
       </header>
       {(error || notice || !canEdit) && (
         <div className={`px-4 py-2 text-sm ${error ? "bg-magenta-600/10 text-magenta-600" : !canEdit ? "bg-marigold-100 text-ink-900" : "bg-leaf-100 text-leaf-600"}`} role={error ? "alert" : "status"}>
-          {error ? <>{error}{KINDS.some((k) => status[k] === "conflict") && <button onClick={() => window.location.reload()} className="ml-2 font-semibold underline">Reload</button>}</>
+          {error ? <>{error}{KINDS.some((k) => status[k] === "conflict") && <>
+            <button onClick={() => window.location.reload()} className="ml-2 font-semibold underline">Load their changes</button>
+            <button onClick={keepMine} className="ml-3 font-semibold underline">Keep mine</button>
+          </>}</>
             : !canEdit ? <>You can look around, but changing your site needs the <b>Site editor</b> feature<PremiumTag />, and the owner or manager role. <a className="font-semibold underline" href={dash(`/store/${id}/billing`)}>See plans</a></>
             : notice}
         </div>
@@ -274,7 +380,9 @@ export default function SiteEditor() {
 
         {/* ---------- settings ---------- */}
         <aside className="w-80 shrink-0 overflow-y-auto border-l border-ink-200 bg-white" aria-label="Section settings">
-          {selected === STYLES ? (
+          {showHistory ? (
+            <HistoryPanel storeId={id} canEdit={canEdit} onRestore={restore} onClose={() => setShowHistory(false)} onDiscard={canEdit && unpublished ? discard : undefined} />
+          ) : selected === STYLES ? (
             <StylesPanel styles={pages.layout.draft.styles ?? {}} store={store} design={design} disabled={!canEdit} onChange={setStyles} />
           ) : !current ? (
             <div className="p-5 text-sm text-ink-500">
@@ -620,6 +728,67 @@ function ColourInput({ label, hint, value, theme, onChange }: { label: string; h
           className={`h-10 w-full rounded-xl border bg-white px-3 font-mono text-sm placeholder:font-sans placeholder:text-ink-400 focus:outline-none ${bad ? "border-magenta-600" : "border-ink-200 focus:border-ink-900"}`} />
       </div>
       <span className={`mt-1 block text-xs ${bad ? "text-magenta-600" : "text-ink-500"}`}>{bad ? "Use a colour code like #1f7a5c." : hint}</span>
+    </div>
+  );
+}
+
+/* ---------------- version history ---------------- */
+type Revision = { id: string; at: string; kind: PageKind; by: string | null };
+const PUBLISH_WINDOW_MS = 5000; // the two page requests of one publish (same as the server)
+const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+
+function HistoryPanel({ storeId, canEdit, onRestore, onClose, onDiscard }: {
+  storeId: string; canEdit: boolean; onRestore: (id: string, when: string) => void; onClose: () => void; onDiscard?: () => void;
+}) {
+  const [list, setList] = useState<Revision[] | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => { call<Revision[]>("/store/pages/history", { storeId }).then(setList).catch((e) => setErr((e as Error).message)); }, [storeId]);
+  // One publish can save both pages a moment apart: show it as one version.
+  const groups: Revision[][] = [];
+  for (const r of list ?? []) {
+    const g = groups[groups.length - 1];
+    if (g && Math.abs(new Date(g[0].at).getTime() - new Date(r.at).getTime()) <= PUBLISH_WINDOW_MS && !g.some((x) => x.kind === r.kind)) g.push(r);
+    else groups.push([r]);
+  }
+  return (
+    <div>
+      <div className="flex items-start justify-between gap-3 border-b border-ink-100 p-5">
+        <div>
+          <p className="font-semibold text-ink-900">Version history</p>
+          <p className="mt-1 text-xs leading-relaxed text-ink-500">Every time you publish, a copy is kept. Restoring loads it into your draft: customers see it only after you publish.</p>
+        </div>
+        <button onClick={onClose} aria-label="Close history" className="rounded-lg px-2 py-1 text-ink-500 hover:bg-ink-100">✕</button>
+      </div>
+      {onDiscard && (
+        <div className="border-b border-ink-100 p-4">
+          <p className="text-sm font-semibold text-ink-900">Unpublished changes</p>
+          <p className="mt-0.5 text-xs text-ink-500">Your draft has changes customers don&apos;t see yet.</p>
+          <button onClick={onDiscard} className="mt-2 rounded-lg border border-ink-200 px-3 py-1.5 text-xs font-semibold hover:bg-ink-50">Discard changes</button>
+        </div>
+      )}
+      {err && <p className="p-5 text-sm text-magenta-600">{err}</p>}
+      {!list && !err && <div className="flex justify-center p-8"><Spinner className="h-5 w-5" /></div>}
+      {list && groups.length === 0 && <p className="p-5 text-sm text-ink-500">Nothing published from the site editor yet. Your first Publish will appear here.</p>}
+      <ol className="divide-y divide-ink-100">
+        {groups.map((g, i) => {
+          const at = when(g[0].at);
+          const kinds = g.map((r) => (r.kind === "home" ? "home page" : "header and footer"));
+          return (
+            <li key={g[0].id} className="p-4">
+              <p className="flex items-center gap-2 text-sm font-semibold text-ink-900">
+                {at}{i === 0 && <span className="rounded-full bg-leaf-100 px-2 py-0.5 text-[10px] font-bold uppercase text-leaf-600">Live now</span>}
+              </p>
+              <p className="mt-0.5 text-xs text-ink-500">{g[0].by ? `${g[0].by} · ` : ""}Changed the {kinds.join(" and ")}</p>
+              {canEdit && (
+                <button onClick={() => onRestore(g[0].id, at)} className="mt-2 rounded-lg border border-ink-200 px-3 py-1.5 text-xs font-semibold hover:bg-ink-50">
+                  {i === 0 ? "Restore to draft" : "Restore this version"}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {list && list.length > 0 && <p className="p-5 text-xs text-ink-400">The 30 most recent versions of each page are kept.</p>}
     </div>
   );
 }
