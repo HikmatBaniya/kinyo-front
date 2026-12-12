@@ -7,6 +7,7 @@ import { Button, Empty, PageHeader, Panel, Skel, SkelChart, SkelTiles, StatTiles
 import { Analytics, AnalyticsPoint, OrderStatus, formatPrice, mediaUrl } from "@/lib/api";
 import { call, download } from "@/lib/client";
 import { PremiumTag } from "@/components/PlanSummary";
+import Locations from "@/components/analytics/Locations";
 import { locked, useStorePlan } from "@/lib/plans";
 
 /* ------------------------------------------------------------------ range in the URL */
@@ -126,7 +127,7 @@ export default function AnalyticsPage() {
             value={r.range} onChange={(v) => setR({ range: v as Preset })} options={PRESETS.map(([value, label]) => noHistory && OLDER.has(value)
               ? { value, label: `${label} · premium`, hint: "Upgrade under Billing", disabled: true }
               : { value, label, hint: noHistory && value === "custom" ? "Within the last 30 days" : undefined })} />
-          <Button variant="ghost" busy={exporting} onClick={exportXlsx} disabled={!a || !qs}>{!exporting && <DownloadIcon />}{exporting ? "Exporting…" : "Export"}{noExport && <PremiumTag />}</Button>
+          <Button variant="ghost" busy={exporting} onClick={exportXlsx} disabled={!a || !qs || noExport} title={noExport ? "Excel exports are part of the premium plans. See Billing." : undefined}>{!exporting && <DownloadIcon />}{exporting ? "Exporting…" : "Export"}{noExport && <PremiumTag />}</Button>
         </div>
       </PageHeader>
 
@@ -200,6 +201,8 @@ export default function AnalyticsPage() {
               <NewReturning c={a.customers} />
             </Panel>
           </div>
+
+          {plan && <Locations storeId={id} qs={qs} locked={noHistory} />}
 
           <div className="grid gap-5 lg:grid-cols-2">
             <Panel className="p-5 sm:p-6">

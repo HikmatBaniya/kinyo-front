@@ -140,7 +140,7 @@ export default function Customers() {
   return (
     <>
       <PageHeader title="Customers" sub={s ? `${s.customers} ${s.customers === 1 ? "customer" : "customers"}, grouped by phone number` : undefined}>
-        <Button variant="ghost" busy={exporting} onClick={exportXlsx} disabled={!total}>
+        <Button variant="ghost" busy={exporting} onClick={exportXlsx} disabled={!total || noExport} title={noExport ? "Excel exports are part of the premium plans. See Billing." : undefined}>
           {!exporting && <DownloadIcon />}{exporting ? "Exporting…" : filtered ? `Export ${total} to Excel` : "Export to Excel"}{noExport && <PremiumTag />}
         </Button>
       </PageHeader>
