@@ -6,6 +6,9 @@ import { Spinner } from "@/components/ui";
 import { PremiumTag } from "@/components/PlanSummary";
 import { BLOCK_DEFS, Field, Group, SECTIONS, STARTER, bodyTypes, canDuplicate, canRemove, cannotAdd, inheritLabel, newId } from "@/components/editor/schema";
 import SectionList from "@/components/editor/SectionList";
+import PhotoGrid from "@/components/editor/PhotoGrid";
+import { LibraryPanel, PresetsPanel, Saved, SharePanel } from "@/components/editor/Tools";
+import { Preset, applyPreset } from "@/components/editor/presets";
 import { EDITOR_NS } from "@/components/storefront/EditorBridge";
 import { MyStore, mediaUrl } from "@/lib/api";
 import { call, getToken, setNext, uploadImage, useLoad } from "@/lib/client";
@@ -28,6 +31,11 @@ function dropNull(_k: string, v: unknown) { return v === null ? undefined : v; }
 const STYLES = "__styles";
 const PAGE_SETTINGS = "__page";
 const NEW_PAGE = "__new";
+const PRESETS = "__presets";
+const LIBRARY = "__library";
+const SHARE = "__share";
+/** Section types that can be kept in the library (same list as SAVEABLE_TYPES on the server). */
+const SAVEABLE: SectionType[] = ["rich_text", "image_text", "gallery", "testimonials", "faq", "video", "contact", "banner", "announcement", "related", "collection_header"];
 const MAX_PAGES = 20;
 /** Store addresses offered when typing a link (menus, buttons). */
 const LinkOptions = createContext<{ value: string; label: string }[]>([]);
@@ -52,6 +60,9 @@ export default function SiteEditor() {
   const [showHistory, setShowHistory] = useState(false);
   const [token, setTok] = useState<string | null>(null);
   const [onPage, setOnPage] = useState<Set<string>>(new Set());
+  const [library, setLibrary] = useState<Saved[] | null>(null);
+  const [libError, setLibError] = useState("");
+  const [toSave, setToSave] = useState<{ name: string; type: SectionType; section: Section } | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const pagesRef = useRef(pages);
   pagesRef.current = pages;
@@ -67,6 +78,7 @@ export default function SiteEditor() {
       .then(([layout, home]) => setPages({ layout, home }))
       .catch((e) => setLoadErr((e as Error).message));
     call<AddedPage[]>("/store/pages", { storeId: id }).then(setAdded).catch(() => {});
+    call<Saved[]>("/store/saved-sections", { storeId: id }).then(setLibrary).catch((e) => { setLibError((e as Error).message); setLibrary([]); });
     // A product and a category to show while editing those page layouts.
     Promise.all([
       call<{ items: { slug: string }[] }>("/store/products/page?status=published&limit=1", { storeId: id }).catch(() => null),
@@ -232,6 +244,53 @@ export default function SiteEditor() {
     const copy = { ...structuredClone(src), id: newId(src.type, doc) } as Section;
     mutate(kind, (l) => { const i = l.findIndex((s) => s.id === sid); const next = [...l]; next.splice(i + 1, 0, copy); return next; });
     setSelected(copy.id);
+  };
+  /** Replace this page's sections with a ready-made layout (the page's own content stays). One undo step. */
+  const applyLayout = (preset: Preset) => {
+    mutate(body, (l) => applyPreset(body, { ...pagesRef.current![body].draft, sections: l }, preset));
+    setSelected(null);
+    setNotice(`Applied the "${preset.name}" layout. Press Undo (Ctrl+Z) to bring the old one back.`);
+  };
+  /** Open the library with a name box for this section. */
+  const startSave = (kind: PageKind, sid: string) => {
+    const s = pagesRef.current![kind].draft.sections.find((x) => x.id === sid);
+    if (!s) return;
+    const o = (s.settings ?? {}) as Record<string, unknown>;
+    const hint = [o.heading, o.title, o.text].find((v) => typeof v === "string" && v) as string | undefined;
+    setToSave({ name: hint?.slice(0, 80) ?? SECTIONS[s.type].label, type: s.type, section: structuredClone(s) });
+    setSelected(LIBRARY); setShowHistory(false);
+  };
+  const saveToLibrary = async (name: string) => {
+    if (!toSave) return;
+    const r = await call<Saved>("/store/saved-sections", { method: "POST", storeId: id, body: { name, section: toSave.section } });
+    setLibrary((l) => [r, ...(l ?? [])]);
+    setToSave(null);
+    setNotice(`Saved "${name}". Find it under Saved sections.`);
+  };
+  const renameSaved = async (s: Saved, name: string) => {
+    const r = await call<Saved>(`/store/saved-sections/${s.id}`, { method: "PATCH", storeId: id, body: { name } });
+    setLibrary((l) => (l ?? []).map((x) => (x.id === s.id ? r : x)));
+  };
+  const deleteSaved = async (s: Saved) => {
+    await call(`/store/saved-sections/${s.id}`, { method: "DELETE", storeId: id });
+    setLibrary((l) => (l ?? []).filter((x) => x.id !== s.id));
+  };
+  /** Put a copy of a saved section on this page, after the selected section. */
+  const insertSaved = (saved: Saved) => {
+    const layoutType = saved.type === "announcement";
+    const kind: PageKind = layoutType ? "layout" : body;
+    const doc = pagesRef.current![kind].draft;
+    const fresh = { ...structuredClone(saved.section), id: newId(saved.type, doc), hidden: false, show_on: null } as Section;
+    mutate(kind, (l) => {
+      const next = [...l];
+      const mainAt = next.findIndex((s) => s.type === "main");
+      const sel = next.findIndex((s) => s.id === selected);
+      const at = layoutType ? Math.max(mainAt, 0) : sel >= 0 ? sel + 1 : next.length;
+      next.splice(at, 0, fresh);
+      return next;
+    });
+    setSelected(fresh.id);
+    setNotice(`Added "${saved.name}" to the ${layoutType ? "top of every page" : "page"}. Changing it here doesn't change the saved copy.`);
   };
   const remove = (kind: PageKind, sid: string) => {
     const s = pagesRef.current![kind].draft.sections.find((x) => x.id === sid);
@@ -463,6 +522,14 @@ export default function SiteEditor() {
             <span aria-hidden>🎨</span><span className="flex-1">Site styles</span>
             {pages.layout.draft.styles && <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[10px] font-bold uppercase text-ink-600">Custom</span>}
           </button>
+          <div className="mb-3 grid grid-cols-3 gap-1.5">
+            {([[PRESETS, "🧩", "Layouts"], [LIBRARY, "📚", "Saved"], [SHARE, "📦", "Import / export"]] as const).map(([k, icon, label]) => (
+              <button key={k} type="button" onClick={() => { setSelected(k); setShowHistory(false); }} aria-pressed={selected === k}
+                className={`flex flex-col items-center gap-0.5 rounded-xl border px-1 py-2 text-center text-[11px] font-semibold leading-tight ${selected === k ? "border-blue-600 bg-blue-50 text-blue-900" : "border-ink-200 text-ink-700 hover:bg-ink-50"}`}>
+                <span aria-hidden className="text-base">{icon}</span>{label}
+              </button>
+            ))}
+          </div>
           {isCustom(body) && (
             <button type="button" onClick={() => setSelected(PAGE_SETTINGS)} aria-pressed={selected === PAGE_SETTINGS}
               className={`mb-3 flex w-full items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm font-semibold ${selected === PAGE_SETTINGS ? "border-blue-600 bg-blue-50 text-blue-900" : "border-ink-200 hover:bg-ink-50"}`}>
@@ -496,6 +563,14 @@ export default function SiteEditor() {
           ) : selected === PAGE_SETTINGS && isCustom(body) ? (
             <PagePanel kind={body} title={bodyPage.draft.title ?? ""} published={!!added.find((a) => a.kind === body)?.published} slug={body.slice(2)}
               storeUrl={storefrontUrl(store.slug)} disabled={!canEdit} onTitle={setTitle} onDelete={deletePage} />
+          ) : selected === PRESETS ? (
+            <PresetsPanel kind={body} title={bodyTitle} doc={bodyPage.draft} canEdit={canEdit} onApply={applyLayout} onClose={() => setSelected(null)} />
+          ) : selected === LIBRARY ? (
+            <LibraryPanel items={library} error={libError} canEdit={canEdit} toSave={toSave} pageTitle={bodyTitle}
+              cannotUse={(t) => (t === "announcement" ? cannotAdd("layout", t, pages.layout.draft) : cannotAdd(body, t, bodyPage.draft))}
+              onSave={saveToLibrary} onCancelSave={() => setToSave(null)} onInsert={insertSaved} onRename={renameSaved} onDelete={deleteSaved} onClose={() => { setToSave(null); setSelected(null); }} />
+          ) : selected === SHARE ? (
+            <SharePanel storeId={id} canEdit={canEdit} storeName={store.name} flush={flush} onImported={() => window.location.reload()} onClose={() => setSelected(null)} />
           ) : selected === STYLES ? (
             <StylesPanel styles={pages.layout.draft.styles ?? {}} store={store} design={design} disabled={!canEdit} onChange={setStyles} />
           ) : !current ? (
@@ -515,6 +590,7 @@ export default function SiteEditor() {
                     <button className={btn} disabled={i <= 0} onClick={() => move(current.kind, i, i - 1)} aria-label="Move up">↑ Up</button>
                     <button className={btn} disabled={i >= list.length - 1} onClick={() => move(current.kind, i, i + 1)} aria-label="Move down">↓ Down</button>
                     <button className={btn} disabled={!canDuplicate(current.kind, current.s, pages[current.kind].draft)} onClick={() => duplicate(current.kind, current.s.id)}>Duplicate</button>
+                    {SAVEABLE.includes(current.s.type) && <button className={btn} onClick={() => startSave(current.kind, current.s.id)} title="Keep a copy in your library to use on other pages">Save for reuse</button>}
                     <button className={`${btn} ml-auto !text-magenta-600 hover:!bg-magenta-600/10`} disabled={!canRemove(current.kind, current.s)} onClick={() => remove(current.kind, current.s.id)}>Remove</button>
                   </div>
                 );
@@ -573,8 +649,9 @@ function Inspector({ s, store, design, storeId, disabled, device, onChange }: {
           </div>
         )}
       </div>
+      {s.type === "gallery" && <BlocksEditor s={s} store={store} design={design} storeId={storeId} disabled={disabled} onChange={onChange} />}
       {def.fields.length > 0 && (
-        <fieldset disabled={disabled} className="space-y-5 p-5 disabled:opacity-60">
+        <fieldset disabled={disabled} className="space-y-5 border-t border-ink-100 p-5 disabled:opacity-60">
           {def.fields.map((f) => <FieldInput key={f.key} f={f} value={settings[f.key] ?? null} store={store} design={design} storeId={storeId} onChange={(v) => setField(f.key, v)} />)}
           {custom && (
             <button type="button" onClick={() => onChange((cur) => ({ ...cur, settings: {} }) as Section)} className="text-xs font-semibold text-ink-500 underline-offset-4 hover:text-ink-900 hover:underline">
@@ -583,7 +660,7 @@ function Inspector({ s, store, design, storeId, disabled, device, onChange }: {
           )}
         </fieldset>
       )}
-      <BlocksEditor s={s} store={store} design={design} storeId={storeId} disabled={disabled} onChange={onChange} />
+      {s.type !== "gallery" && <BlocksEditor s={s} store={store} design={design} storeId={storeId} disabled={disabled} onChange={onChange} />}
       {def.fields.some((f) => "inherit" in f && f.inherit) && <p className="border-t border-ink-100 p-5 text-xs leading-relaxed text-ink-400">Empty settings follow Brand and theme, so changing your theme there still updates this section.</p>}
     </div>
   );
@@ -683,10 +760,39 @@ function BlocksEditor({ s, store, design, storeId, disabled, onChange }: {
 }) {
   const spec = BLOCKS[s.type];
   const [open, setOpen] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<string | null>(null);
   if (!spec) return null;
   const def = BLOCK_DEFS[spec.type];
   const blocks = s.blocks ?? [];
   const setBlocks = (change: (b: Block[]) => Block[]) => onChange((cur) => ({ ...cur, blocks: change(cur.blocks ?? []) }) as Section);
+  const newBlockId = (used: Set<string>) => { let bid = ""; do bid = `${spec.type}-${Math.random().toString(36).slice(2, 7)}`; while (used.has(bid)); return bid; };
+
+  // A gallery is a grid of photos: add many at once, drag to reorder, click one for its caption and link.
+  if (spec.type === "image") {
+    const photos = blocks.map((b) => { const st = (b.settings ?? {}) as Record<string, string | null | undefined>; return { id: b.id, url: st.image_url ?? null, caption: st.caption ?? null }; });
+    const patch = (id: string, change: Record<string, string | null>) => setBlocks((x) => x.map((y) => (y.id === id ? { ...y, settings: { ...(y.settings ?? {}), ...change } } as Block : y)));
+    return (
+      <fieldset disabled={disabled} className="border-t border-ink-100 p-5 disabled:opacity-60">
+        <p className="mb-3 flex items-baseline justify-between text-sm font-bold">Photos<span className="text-xs font-normal text-ink-400">{blocks.length}/{spec.max}</span></p>
+        <PhotoGrid photos={photos} max={spec.max} storeId={storeId} disabled={disabled} selected={photo} onSelect={setPhoto}
+          onAdd={(urls) => setBlocks((x) => {
+            const used = new Set(x.map((b) => b.id));
+            const add = urls.slice(0, Math.max(spec.max - x.length, 0)).map((url) => { const id = newBlockId(used); used.add(id); return { id, type: "image", settings: { image_url: url } } as Block; });
+            return [...x, ...add];
+          })}
+          onMove={(from, to) => setBlocks((x) => { const n = [...x]; const [m] = n.splice(from, 1); n.splice(to, 0, m); return n; })}
+          onRemove={(id) => setBlocks((x) => x.filter((y) => y.id !== id))}
+          onReplace={(id, url) => patch(id, { image_url: url })}
+          detail={(id) => {
+            const st = (blocks.find((b) => b.id === id)?.settings ?? {}) as Record<string, string | null | undefined>;
+            return BLOCK_DEFS.image.fields.filter((f) => f.key !== "image_url").map((f) => (
+              <FieldInput key={`${id}-${f.key}`} f={f} value={st[f.key] ?? null} store={store} design={design} storeId={storeId} onChange={(v) => patch(id, { [f.key]: v === "" ? null : v })} />
+            ));
+          }} />
+        {blocks.length === 0 && <p className="mt-2 text-xs text-ink-400">The gallery isn&apos;t shown until it has a photo.</p>}
+      </fieldset>
+    );
+  }
   const add = () => {
     const used = new Set(blocks.map((b) => b.id));
     let bid = ""; do bid = `${spec.type}-${Math.random().toString(36).slice(2, 7)}`; while (used.has(bid));

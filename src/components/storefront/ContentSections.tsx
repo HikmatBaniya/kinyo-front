@@ -27,7 +27,7 @@ function Heading({ text, design, center, onBrand, small }: { text?: string | nul
   if (!text) return null;
   return (
     <h2 className={`${headingFont()} ${headingWeight(design.tokens)} ${small ? "text-2xl sm:text-3xl" : "text-3xl sm:text-4xl"} leading-tight ${center ? "text-center" : ""}`}
-      style={onBrand ? undefined : { color: "var(--brand-ink)" }}>{text}</h2>
+      style={onBrand || design.tokens.scheme === "dark" ? undefined : { color: "var(--brand-ink)" }}>{text}</h2>
   );
 }
 
@@ -138,7 +138,7 @@ export function Testimonials({ s, design }: Props<"testimonials">) {
       <ul className={`grid gap-4 ${items.length === 1 ? "mx-auto max-w-2xl" : items.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
         {items.map((b) => (
           <li key={b.id} className={`flex flex-col p-6 ${SMALL_FRAME[design.tokens.frame]} ${brand ? "bg-white/10" : "bg-surface shadow-sm ring-1 ring-ink-100"}`}>
-            <span aria-hidden className="font-display text-4xl leading-none" style={brand ? undefined : { color: "var(--brand)" }}>&ldquo;</span>
+            <span aria-hidden className="font-display text-5xl leading-none" style={brand ? undefined : { color: "var(--brand-ink)" }}>&ldquo;</span>
             <blockquote className="mt-1 flex-1 whitespace-pre-line leading-relaxed">{b.settings!.quote}</blockquote>
             {(b.settings!.name || b.settings!.detail) && (
               <p className="mt-4 text-sm"><b>{b.settings!.name}</b>{b.settings!.name && b.settings!.detail && " · "}<span className={brand ? "opacity-80" : "text-ink-500"}>{b.settings!.detail}</span></p>

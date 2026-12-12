@@ -214,7 +214,7 @@ export default function Home({ page = DEFAULT_PAGES.home, ...props }: P & { page
   const plain = !props.q && !props.narrowed;
   return (
     <>
-      {page.sections.map((s) => {
+      {page.sections.map((s, at) => {
         if (s.hidden) return null;
         if (s.type === "banner") {
           const store = storeFor(props.store, s);
@@ -223,7 +223,9 @@ export default function Home({ page = DEFAULT_PAGES.home, ...props }: P & { page
         if (s.type === "products") {
           const design = designFor(props.design, s);
           const Intro = INTRO[design.sections.intro];
-          return <SectionFrame key={s.id} s={s}><div id="products" className="scroll-mt-24"><Intro {...props} design={design} /></div></SectionFrame>;
+          // room before whatever follows the list (text, gallery...), which the content sections don't add above themselves
+          const more = plain && page.sections.slice(at + 1).some((n) => !n.hidden && CONTENT[n.type] && hasContent(n));
+          return <SectionFrame key={s.id} s={s}><div id="products" className={`scroll-mt-24 ${more ? "mb-12 sm:mb-16" : ""}`}><Intro {...props} design={design} /></div></SectionFrame>;
         }
         const Content = CONTENT[s.type];
         // Content sections are for browsing: like the banner, they step aside while customers search or filter.
