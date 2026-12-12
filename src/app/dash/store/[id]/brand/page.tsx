@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useStoreId } from "@/components/StoreShell";
 import { Button, Card, ErrorText, PageHeader, Skel, Spinner } from "@/components/ui";
-import { DEFAULT_FILTERS, FilterSettings, HeaderDisplay, MyStore, ProductPage, Template, mediaUrl } from "@/lib/api";
+import { BannerLayout, BannerHeight, DEFAULT_FILTERS, FilterSettings, HeaderDisplay, MyStore, ProductPage, Template, mediaUrl } from "@/lib/api";
 import { call, uploadImage, useBusy, useLoad } from "@/lib/client";
 import { storefrontLabel, storefrontUrl } from "@/lib/routes";
 import Customize, { Swatches, changeCount, useLogoColours } from "@/components/brand/Customize";
@@ -18,12 +18,14 @@ const groups = Object.keys(GROUPS) as Group[];
 type Form = {
   logo: string | null; header: HeaderDisplay; template: Template; primary: string; tagline: string;
   banner: string | null; title: string; subtitle: string; cta: string;
+  bLayout: BannerLayout; bHeight: BannerHeight; bAlign: "left" | "center"; bShade: "dark" | "light" | "none";
   filters: FilterSettings;
   design: DesignOverrides; // the owner's changes on top of the template
 };
 const fromStore = (s: MyStore): Form => ({
   logo: s.logo_url, header: s.theme.header ?? "both", template: s.theme.template ?? "market", primary: s.theme.primary ?? "#14183a", tagline: s.theme.tagline ?? "",
   banner: s.theme.banner_url ?? null, title: s.theme.banner_title ?? "", subtitle: s.theme.banner_subtitle ?? "", cta: s.theme.banner_cta ?? "",
+  bLayout: s.theme.banner_layout ?? "card", bHeight: s.theme.banner_height ?? "medium", bAlign: s.theme.banner_align ?? "left", bShade: s.theme.banner_shade ?? "dark",
   filters: { ...DEFAULT_FILTERS, ...s.theme.filters },
   design: s.theme.design ?? {},
 });
@@ -61,6 +63,7 @@ export default function Brand() {
   useEffect(() => { if (store) { const v = fromStore(store); setF(v); setSaved(v); } }, [store]);
   const dirty = useMemo(() => !!f && !!saved && JSON.stringify(f) !== JSON.stringify(saved), [f, saved]);
   const canEdit = store?.role === "owner";
+  const [bannerOpen, setBannerOpen] = useState(false);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => { setF((x) => (x ? { ...x, [k]: v } : x)); setMsg(""); };
 
   async function upload(kind: "logo" | "banner", file?: File) {
@@ -77,7 +80,8 @@ export default function Brand() {
         await call("/store/settings", { method: "PATCH", storeId: id, body: {
           logo_url: f.logo,
           theme: { design: f.design, header: f.header, template: f.template, primary: f.primary, tagline: f.tagline.trim(), banner_url: f.banner,
-                   banner_title: f.title.trim(), banner_subtitle: f.subtitle.trim(), banner_cta: f.cta.trim(), filters: f.filters },
+                   banner_title: f.title.trim(), banner_subtitle: f.subtitle.trim(), banner_cta: f.cta.trim(),
+                   banner_layout: f.bLayout, banner_height: f.bHeight, banner_align: f.bAlign, banner_shade: f.bShade, filters: f.filters },
         } });
         setSaved(f); setMsg("Saved. Your storefront is updated."); reload();
       } catch (e) { setErr((e as Error).message); }
@@ -154,6 +158,10 @@ export default function Brand() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={mediaUrl(f.banner)} alt="Banner" className="aspect-[3/1] w-full object-cover" />
                 <div className="absolute right-3 top-3 flex gap-2">
+                  <button type="button" onClick={() => setBannerOpen(true)} disabled={!canEdit} className="inline-flex items-center gap-1.5 rounded-lg bg-white/90 px-3 py-1.5 text-xs font-semibold text-ink-900 shadow hover:bg-white disabled:opacity-60">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>
+                    Settings
+                  </button>
                   <UploadButton small busy={uploading === "banner"} label="Replace" onFile={(file) => upload("banner", file)} />
                   <button type="button" onClick={() => set("banner", null)} className="rounded-lg bg-white/90 px-3 py-1.5 text-xs font-semibold text-magenta-600 shadow hover:bg-white">Remove</button>
                 </div>
@@ -169,12 +177,15 @@ export default function Brand() {
               </label>
             )}
             {f.banner && (
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <Text label="Headline" value={f.title} max={80} onChange={(v) => set("title", v)} placeholder="New winter collection" />
-                <Text label="Button text" value={f.cta} max={30} onChange={(v) => set("cta", v)} placeholder="Shop now" hint="Leave empty for no button" />
-                <div className="sm:col-span-2"><Text label="Subtext" value={f.subtitle} max={160} onChange={(v) => set("subtitle", v)} placeholder="Handmade pashmina, delivered across Nepal" /></div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-ink-50 px-4 py-3 text-sm">
+                <p className="min-w-0 text-ink-600">
+                  <b className="text-ink-900">{BANNER_LAYOUTS.find(([v]) => v === f.bLayout)?.[1]}</b> · {f.bLayout === "full" && f.bHeight === "tall" ? "Full screen" : { short: "Short", medium: "Medium", tall: "Tall" }[f.bHeight]}
+                  {f.title ? <> · <span className="truncate">&ldquo;{f.title}&rdquo;</span></> : <> · no text</>}
+                </p>
+                <button type="button" onClick={() => setBannerOpen(true)} disabled={!canEdit} className="text-sm font-semibold text-ink-900 underline decoration-marigold-500 decoration-2 underline-offset-4 disabled:opacity-50">Edit text and design</button>
               </div>
             )}
+            {bannerOpen && f.banner && <BannerDialog f={f} onClose={() => setBannerOpen(false)} onApply={(d) => { setF((x) => (x ? { ...x, ...d } : x)); setMsg(""); setBannerOpen(false); }} />}
           </Section>
 
           {/* ---------- template ---------- */}
@@ -304,6 +315,41 @@ export default function Brand() {
 }
 
 /* ------------------------------------------------------------------ pieces */
+const BANNER_LAYOUTS: [BannerLayout, string, string][] = [
+  ["card", "Card", "Rounded, inside the page"],
+  ["full", "Full width", "Edge to edge, under the header"],
+  ["split", "Split", "Photo beside your text"],
+  ["below", "Text below", "Clean photo, words under it"],
+];
+
+function LayoutSketch({ kind, color }: { kind: BannerLayout; color: string }) {
+  const photo = "linear-gradient(135deg,#f5a623 0%,#e85d75 100%)";
+  const lines = (dark?: boolean) => <><span className={`block h-1.5 w-10 rounded-full ${dark ? "bg-ink-700" : "bg-white"}`} /><span className={`mt-1 block h-1 w-7 rounded-full ${dark ? "bg-ink-300" : "bg-white/70"}`} /></>;
+  return (
+    <span className="relative block h-16 overflow-hidden rounded-lg bg-white ring-1 ring-ink-100" aria-hidden>
+      <span className="absolute inset-x-0 top-0 h-2.5 bg-ink-100" />
+      {kind === "card" && <span className="absolute inset-x-2 bottom-2 top-4 flex flex-col justify-end rounded-md p-1.5" style={{ background: photo }}>{lines()}</span>}
+      {kind === "full" && <span className="absolute inset-x-0 bottom-3 top-2.5 flex flex-col justify-end p-2" style={{ background: photo }}>{lines()}</span>}
+      {kind === "split" && <span className="absolute inset-x-2 bottom-2 top-4 grid grid-cols-2 overflow-hidden rounded-md"><span style={{ background: photo }} /><span className="flex flex-col justify-center p-1.5" style={{ background: color }}>{lines()}</span></span>}
+      {kind === "below" && <><span className="absolute inset-x-2 top-4 h-7 rounded-md" style={{ background: photo }} /><span className="absolute bottom-1.5 left-2.5">{lines(true)}</span></>}
+    </span>
+  );
+}
+
+function Pills<T extends string>({ label, value, onChange, options, hint }: { label: string; value: T; onChange: (v: T) => void; options: [T, string][]; hint?: string }) {
+  return (
+    <div>
+      <p className="mb-2 text-sm font-semibold text-ink-800">{label}</p>
+      <div role="radiogroup" aria-label={label} className="inline-flex rounded-xl bg-ink-100 p-1">
+        {options.map(([v, t]) => (
+          <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${value === v ? "bg-white text-ink-900 shadow-sm" : "text-ink-500 hover:text-ink-900"}`}>{t}</button>
+        ))}
+      </div>
+      {hint && <p className="mt-1.5 text-xs text-ink-500">{hint}</p>}
+    </div>
+  );
+}
 function HeaderSketch({ mode, color }: { mode: HeaderDisplay; color: string }) {
   return (
     <span className="flex h-8 items-center gap-1.5 rounded-lg bg-white px-2 ring-1 ring-ink-100" aria-hidden>
@@ -528,19 +574,7 @@ function Preview({ name, slug, f }: { name: string; slug: string; f: Form }) {
           {(!f.logo || f.header !== "logo") && <span className={`font-display truncate text-sm ${headingWeight(d.tokens)}`} style={brandText}>{name}</span>}
           {head !== "centered" && <span className="ml-auto h-2 w-10 rounded-full bg-ink-100" />}
         </div>
-        {f.banner && (
-          <div className="relative mx-3 mt-3 overflow-hidden" style={{ borderRadius: d.tokens.frame === "sharp" ? 0 : 12 }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={mediaUrl(f.banner)} alt="" className="aspect-[3/1] w-full object-cover" />
-            {(f.title || f.subtitle || f.cta) && (
-              <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/60 via-black/20 to-transparent p-3 text-white">
-                {f.title && <p className="font-display truncate text-sm font-extrabold leading-tight">{f.title}</p>}
-                {f.subtitle && <p className="truncate text-[10px] opacity-90">{f.subtitle}</p>}
-                {f.cta && <span className="mt-1.5 w-fit rounded-md bg-white px-2 py-0.5 text-[10px] font-bold" style={{ color: f.primary }}>{f.cta}</span>}
-              </div>
-            )}
-          </div>
-        )}
+        {f.banner && <PreviewBanner f={f} radius={d.tokens.frame === "sharp" ? 0 : 12} />}
         <div className="p-3">
           {d.sections.intro === "block"
             ? <div className="mb-2 px-3 py-2.5" style={{ background: "var(--brand)", color: "var(--on-brand)", borderRadius: "calc(var(--r) * 0.6)" }}><p className="font-display text-sm font-extrabold">Everything at {name}</p></div>
@@ -561,5 +595,121 @@ function Preview({ name, slug, f }: { name: string; slug: string; f: Form }) {
         {d.sections.footer === "brand" && <div className="h-6" style={{ background: "var(--brand)" }} />}
       </div>
     </div>
+  );
+}
+
+/** The banner in the small live preview, following the chosen layout. */
+function PreviewBanner({ f, radius }: { f: Form; radius: number }) {
+  const hasText = !!(f.title || f.subtitle || f.cta);
+  const center = f.bAlign === "center";
+  const ratio = { short: "aspect-[4/1]", medium: "aspect-[3/1]", tall: f.bLayout === "full" ? "aspect-[16/9]" : "aspect-[16/7]" }[f.bHeight];
+  const shade = f.bShade === "dark" ? "bg-gradient-to-t from-black/60 via-black/20 to-transparent text-white" : f.bShade === "light" ? "bg-gradient-to-t from-white/85 via-white/40 to-transparent text-ink-950" : "text-white [text-shadow:0_1px_6px_rgba(0,0,0,.5)]";
+  const words = (onPhoto: boolean, onBrand = false) => (
+    <div className={`flex flex-col ${center ? "items-center text-center" : ""}`}>
+      {f.title && <p className="font-display truncate text-sm font-extrabold leading-tight" style={!onPhoto && !onBrand ? { color: f.primary } : undefined}>{f.title}</p>}
+      {f.subtitle && <p className={`truncate text-[10px] ${onPhoto || onBrand ? "opacity-90" : "text-ink-500"}`}>{f.subtitle}</p>}
+      {f.cta && <span className="mt-1.5 w-fit rounded-md px-2 py-0.5 text-[10px] font-bold" style={onPhoto && f.bShade !== "light" || onBrand ? { background: "#fff", color: f.primary } : { background: f.primary, color: "#fff" }}>{f.cta}</span>}
+    </div>
+  );
+  // eslint-disable-next-line @next/next/no-img-element
+  const img = (cls: string) => <img src={mediaUrl(f.banner!)} alt="" className={`w-full object-cover ${cls}`} />;
+  if (f.bLayout === "split") return (
+    <div className="mx-3 mt-3 grid grid-cols-2 overflow-hidden text-white" style={{ borderRadius: radius, background: f.primary }}>
+      <div className="relative min-h-[70px]">{img("absolute inset-0 h-full")}</div>
+      <div className="flex flex-col justify-center p-2.5">{hasText && words(false, true)}</div>
+    </div>
+  );
+  if (f.bLayout === "below") return (
+    <div className="mx-3 mt-3">
+      <div className="overflow-hidden" style={{ borderRadius: radius }}>{img(ratio)}</div>
+      {hasText && <div className="mt-2">{words(false)}</div>}
+    </div>
+  );
+  const full = f.bLayout === "full";
+  return (
+    <div className={`relative overflow-hidden ${full ? "" : "mx-3 mt-3"}`} style={full ? undefined : { borderRadius: radius }}>
+      {img(ratio)}
+      {hasText && <div className={`absolute inset-0 flex flex-col p-3 ${center ? "items-center justify-center" : "justify-end"} ${shade}`}>{words(true)}</div>}
+    </div>
+  );
+}
+
+type BannerDraft = Pick<Form, "title" | "subtitle" | "cta" | "bLayout" | "bHeight" | "bAlign" | "bShade">;
+
+/** Banner words and look, edited on a copy with a live preview. Apply puts them in the form; the page's Save stores them. */
+function BannerDialog({ f, onClose, onApply }: { f: Form; onClose: () => void; onApply: (d: BannerDraft) => void }) {
+  const [d, setD] = useState<BannerDraft>({ title: f.title, subtitle: f.subtitle, cta: f.cta, bLayout: f.bLayout, bHeight: f.bHeight, bAlign: f.bAlign, bShade: f.bShade });
+  const put = <K extends keyof BannerDraft>(k: K, v: BannerDraft[K]) => setD((x) => ({ ...x, [k]: v }));
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", esc);
+    const prev = document.body.style.overflow; document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", esc); document.body.style.overflow = prev; };
+  }, [onClose]);
+  const preview: Form = { ...f, ...d };
+  // Portal to <body>: an animated ancestor would otherwise trap this "fixed" layer inside the section.
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-stretch justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="bn-title">
+      <div className="dialog-fade absolute inset-0 bg-ink-950/50" onClick={onClose} />
+      <div className="dialog-pop relative flex max-h-full w-full max-w-5xl flex-col overflow-hidden bg-white shadow-2xl sm:max-h-[92vh] sm:rounded-2xl">
+        <div className="flex items-center justify-between gap-4 border-b border-ink-100 px-5 py-4">
+          <div><h2 id="bn-title" className="text-lg font-bold">Banner settings</h2><p className="text-xs text-ink-500">Words on your banner and how it sits on the page.</p></div>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-ink-400 hover:bg-ink-100 hover:text-ink-900">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="min-w-0 space-y-6 p-5 sm:p-6">
+            <div>
+              <p className="mb-3 text-xs font-bold uppercase tracking-wider text-ink-400">Text</p>
+              <div className="grid gap-3">
+                <Text label="Headline" value={d.title} max={80} onChange={(v) => put("title", v)} placeholder="New winter collection" />
+                <Text label="Subtext" value={d.subtitle} max={160} onChange={(v) => put("subtitle", v)} placeholder="Handmade pashmina, delivered across Nepal" />
+                <Text label="Button text" value={d.cta} max={30} onChange={(v) => put("cta", v)} placeholder="Shop now" hint="Leave empty for no button" />
+              </div>
+            </div>
+            <div>
+              <p className="mb-3 text-xs font-bold uppercase tracking-wider text-ink-400">Layout</p>
+              <div role="radiogroup" aria-label="Banner layout" className="grid gap-3 sm:grid-cols-2">
+                {BANNER_LAYOUTS.map(([v, label, hint]) => (
+                  <button key={v} type="button" role="radio" aria-checked={d.bLayout === v} onClick={() => put("bLayout", v)}
+                    className={`flex items-center gap-3 rounded-2xl border-2 p-2.5 text-left transition ${d.bLayout === v ? "border-ink-900 bg-white shadow-sm" : "border-ink-100 bg-ink-50/50 hover:border-ink-300"}`}>
+                    <span className="w-24 shrink-0"><LayoutSketch kind={v} color={f.primary} /></span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold">{label}</span>
+                      <span className="block text-xs leading-snug text-ink-500">{hint}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-x-8 gap-y-5">
+              <Pills label="Height" value={d.bHeight} onChange={(v) => put("bHeight", v)} options={[["short", "Short"], ["medium", "Medium"], ["tall", d.bLayout === "full" ? "Full screen" : "Tall"]]} />
+              <Pills label="Text position" value={d.bAlign} onChange={(v) => put("bAlign", v)} options={[["left", "Left"], ["center", "Centre"]]} />
+              {(d.bLayout === "card" || d.bLayout === "full") && (
+                <div className="basis-full">
+                  <Pills label="Shade over photo" value={d.bShade} onChange={(v) => put("bShade", v)} options={[["dark", "Dark"], ["light", "Light"], ["none", "None"]]}
+                    hint={d.bShade === "none" ? "Use when the photo already has empty space for text." : "Keeps the text readable on busy photos."} />
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="border-b border-ink-100 bg-ink-50 p-5 lg:sticky lg:top-0 lg:self-start lg:border-b-0 lg:border-l">
+            <p className="mb-3 text-xs font-bold uppercase tracking-wider text-ink-400">Preview</p>
+            <div className="overflow-hidden rounded-xl bg-white pb-3 shadow-sm ring-1 ring-ink-100">
+              <div className="flex h-7 items-center gap-1.5 border-b border-ink-100 px-3"><span className="h-2 w-2 rounded-full bg-ink-200" /><span className="h-1.5 w-16 rounded-full bg-ink-100" /></div>
+              <PreviewBanner f={preview} radius={12} />
+              <div className="mx-3 mt-3 grid grid-cols-3 gap-2">{[0, 1, 2].map((i) => <span key={i} className="aspect-square rounded-md bg-ink-100" />)}</div>
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center justify-end gap-3 border-t border-ink-100 px-5 py-3.5">
+          <p className="mr-auto hidden text-xs text-ink-500 sm:block">Press Save changes on the page afterwards to publish.</p>
+          <button type="button" onClick={onClose} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-ink-600 hover:bg-ink-100">Cancel</button>
+          <button type="button" onClick={() => onApply(d)} className="rounded-xl bg-ink-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-ink-700">Apply</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }

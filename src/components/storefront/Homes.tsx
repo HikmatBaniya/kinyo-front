@@ -103,23 +103,86 @@ function BlockIntro({ store, products, q, design, prefix, toolbar, narrowed, tot
 /* ----------------------------------------------------------------- banner */
 const FRAME = { soft: "rounded-3xl", sharp: "rounded-none", outlined: "rounded-md border-2 border-ink-900" } as const;
 
+/** Image height per setting: phones get a taller crop so the picture isn't a thin strip. */
+const BANNER_H = {
+  short: "aspect-[2/1] sm:aspect-[4/1]",
+  medium: "aspect-[16/9] sm:aspect-[3/1]",
+  tall: "aspect-[4/5] sm:aspect-[16/7]",
+} as const;
+/** Full-width banners measure against the screen, so they use heights instead of ratios. */
+const FULL_H = { short: "h-[38vh] min-h-[240px] max-h-[420px]", medium: "h-[56vh] min-h-[320px] max-h-[620px]", tall: "h-[82svh] min-h-[420px]" } as const;
+const SHADE = {
+  dark: { left: "bg-gradient-to-t from-black/70 via-black/30 to-transparent sm:bg-gradient-to-r sm:from-black/65 sm:via-black/30", center: "bg-black/40", text: "text-white", sub: "text-white/90" },
+  light: { left: "bg-gradient-to-t from-white/90 via-white/50 to-transparent sm:bg-gradient-to-r sm:from-white/85 sm:via-white/45", center: "bg-white/55", text: "text-ink-950", sub: "text-ink-700" },
+  none: { left: "", center: "", text: "text-white [text-shadow:0_2px_12px_rgba(0,0,0,.45)]", sub: "text-white" },
+} as const;
+
 /** Optional homepage banner set in Brand and theme. Hidden while searching. */
 function Banner({ store, design }: { store: Store; design: Design }) {
   const t = store.theme;
   if (!t.banner_url) return null;
-  const text = !!(t.banner_title || t.banner_subtitle || t.banner_cta);
+  const layout = t.banner_layout ?? "card";
+  const height = t.banner_height ?? "medium";
+  const center = (t.banner_align ?? "left") === "center";
+  const shade = SHADE[t.banner_shade ?? "dark"];
+  const hasText = !!(t.banner_title || t.banner_subtitle || t.banner_cta);
   const serif = isSerif(design.tokens.headingFont);
+  const frame = FRAME[design.tokens.frame];
+  const img = (cls: string) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={mediaUrl(t.banner_url!)} alt={t.banner_title || store.name} className={`w-full object-cover ${cls}`} />
+  );
+
+  // Text block. `onPhoto` = sitting on the picture (white or dark text by shade); otherwise on the page or brand colour.
+  const text = (onPhoto: boolean, big = true, onBrand = false) => {
+    const tone = onPhoto ? shade.text : "";
+    const sub = onPhoto ? shade.sub : onBrand ? "opacity-85" : "text-ink-600";
+    const btn = onPhoto && (t.banner_shade ?? "dark") === "light" || !onPhoto && !onBrand
+      ? { background: "var(--brand)", color: "var(--on-brand)" } : { background: "#fff", color: "var(--brand)" };
+    return (
+      <div className={`flex flex-col ${center ? "items-center text-center" : "items-start"} ${tone}`}>
+        {t.banner_title && <h2 className={`max-w-3xl font-extrabold leading-[1.05] ${big ? "text-3xl sm:text-5xl lg:text-6xl" : "text-2xl sm:text-4xl"} ${headingFont()} ${serif ? "font-normal" : ""}`}
+          style={!onPhoto && !onBrand ? { color: "var(--brand-ink)" } : undefined}>{t.banner_title}</h2>}
+        {t.banner_subtitle && <p className={`mt-3 max-w-xl text-sm sm:text-lg ${sub}`}>{t.banner_subtitle}</p>}
+        {t.banner_cta && <a href="#products" className="mt-5 w-fit rounded-full px-6 py-3 text-sm font-bold shadow-lg transition hover:scale-[1.03]" style={btn}>{t.banner_cta}</a>}
+      </div>
+    );
+  };
+
+  if (layout === "split") return (
+    <section className={`mb-10 grid overflow-hidden sm:grid-cols-2 ${frame}`} style={{ background: "var(--brand)", color: "var(--on-brand)" }}>
+      <div className={`relative ${height === "short" ? "aspect-[2/1] sm:aspect-auto sm:min-h-[260px]" : height === "tall" ? "aspect-[4/5] sm:aspect-auto sm:min-h-[520px]" : "aspect-[4/3] sm:aspect-auto sm:min-h-[380px]"}`}>
+        {img("absolute inset-0 h-full")}
+      </div>
+      {hasText && <div className={`flex flex-col justify-center p-7 sm:p-12 ${center ? "items-center" : ""}`}>{text(false, false, true)}</div>}
+      {!hasText && <div className="hidden sm:block" />}
+    </section>
+  );
+
+  if (layout === "below") return (
+    <section className="mb-10">
+      <div className={`overflow-hidden ${frame}`}>{img(BANNER_H[height])}</div>
+      {hasText && <div className={`mt-6 ${center ? "mx-auto" : ""}`}>{text(false, false)}</div>}
+    </section>
+  );
+
+  const full = layout === "full";
+  const overlay = hasText && (
+    <div className={`absolute inset-0 flex flex-col justify-end ${center ? `items-center justify-center ${shade.center}` : `sm:justify-center ${shade.left}`}`}>
+      <div className={`w-full ${full ? "mx-auto max-w-6xl px-5 py-8 sm:py-12" : "p-6 sm:p-12"}`}>{text(true)}</div>
+    </div>
+  );
+  if (full) return (
+    // Breaks out of the page's centred column to span the whole screen, flush under the header.
+    <section className="relative -mt-8 mb-10 ml-[calc(50%-50vw)] w-screen overflow-hidden">
+      {img(`h-full ${FULL_H[height]}`)}
+      {overlay}
+    </section>
+  );
   return (
-    <section className={`relative mb-10 overflow-hidden ${FRAME[design.tokens.frame]}`}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={mediaUrl(t.banner_url)} alt={t.banner_title || store.name} className="aspect-[16/9] w-full object-cover sm:aspect-[3/1]" />
-      {text && (
-        <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/65 via-black/25 to-transparent p-5 text-white sm:p-10">
-          {t.banner_title && <h2 className={`max-w-2xl text-2xl font-extrabold leading-tight sm:text-5xl ${headingFont()} ${serif ? "font-normal" : ""}`}>{t.banner_title}</h2>}
-          {t.banner_subtitle && <p className="mt-2 max-w-xl text-sm text-white/90 sm:text-lg">{t.banner_subtitle}</p>}
-          {t.banner_cta && <a href="#products" className="mt-4 w-fit rounded-full bg-white px-5 py-2.5 text-sm font-bold shadow-lg transition hover:scale-[1.03]" style={{ color: "var(--brand)" }}>{t.banner_cta}</a>}
-        </div>
-      )}
+    <section className={`relative mb-10 overflow-hidden ${frame}`}>
+      {img(BANNER_H[height])}
+      {overlay}
     </section>
   );
 }
