@@ -769,27 +769,31 @@ function BlocksEditor({ s, store, design, storeId, disabled, onChange }: {
 
   // A gallery is a grid of photos: add many at once, drag to reorder, click one for its caption and link.
   if (spec.type === "image") {
-    const photos = blocks.map((b) => { const st = (b.settings ?? {}) as Record<string, string | null | undefined>; return { id: b.id, url: st.image_url ?? null, caption: st.caption ?? null }; });
-    const patch = (id: string, change: Record<string, string | null>) => setBlocks((x) => x.map((y) => (y.id === id ? { ...y, settings: { ...(y.settings ?? {}), ...change } } as Block : y)));
+    // Photos without an image (left by older editors or seed data) never show on the storefront, so they are hidden here and dropped on the next change.
+    const hasUrl = (b: Block) => !!(b.settings as Record<string, unknown> | undefined)?.image_url;
+    const real = blocks.filter(hasUrl);
+    const setPhotos = (change: (b: Block[]) => Block[]) => setBlocks((x) => change(x.filter(hasUrl)));
+    const photos = real.map((b) => { const st = (b.settings ?? {}) as Record<string, string | null | undefined>; return { id: b.id, url: st.image_url ?? null, caption: st.caption ?? null }; });
+    const patch = (id: string, change: Record<string, string | null>) => setPhotos((x) => x.map((y) => (y.id === id ? { ...y, settings: { ...(y.settings ?? {}), ...change } } as Block : y)));
     return (
       <fieldset disabled={disabled} className="border-t border-ink-100 p-5 disabled:opacity-60">
-        <p className="mb-3 flex items-baseline justify-between text-sm font-bold">Photos<span className="text-xs font-normal text-ink-400">{blocks.length}/{spec.max}</span></p>
+        <p className="mb-3 flex items-baseline justify-between text-sm font-bold">Photos<span className="text-xs font-normal text-ink-400">{real.length}/{spec.max}</span></p>
         <PhotoGrid photos={photos} max={spec.max} storeId={storeId} disabled={disabled} selected={photo} onSelect={setPhoto}
-          onAdd={(urls) => setBlocks((x) => {
+          onAdd={(urls) => setPhotos((x) => {
             const used = new Set(x.map((b) => b.id));
             const add = urls.slice(0, Math.max(spec.max - x.length, 0)).map((url) => { const id = newBlockId(used); used.add(id); return { id, type: "image", settings: { image_url: url } } as Block; });
             return [...x, ...add];
           })}
-          onMove={(from, to) => setBlocks((x) => { const n = [...x]; const [m] = n.splice(from, 1); n.splice(to, 0, m); return n; })}
-          onRemove={(id) => setBlocks((x) => x.filter((y) => y.id !== id))}
+          onMove={(from, to) => setPhotos((x) => { const n = [...x]; const [m] = n.splice(from, 1); n.splice(to, 0, m); return n; })}
+          onRemove={(id) => setPhotos((x) => x.filter((y) => y.id !== id))}
           onReplace={(id, url) => patch(id, { image_url: url })}
           detail={(id) => {
-            const st = (blocks.find((b) => b.id === id)?.settings ?? {}) as Record<string, string | null | undefined>;
+            const st = (real.find((b) => b.id === id)?.settings ?? {}) as Record<string, string | null | undefined>;
             return BLOCK_DEFS.image.fields.filter((f) => f.key !== "image_url").map((f) => (
               <FieldInput key={`${id}-${f.key}`} f={f} value={st[f.key] ?? null} store={store} design={design} storeId={storeId} onChange={(v) => patch(id, { [f.key]: v === "" ? null : v })} />
             ));
           }} />
-        {blocks.length === 0 && <p className="mt-2 text-xs text-ink-400">The gallery isn&apos;t shown until it has a photo.</p>}
+        {real.length === 0 && <p className="mt-2 text-xs text-ink-400">The gallery isn&apos;t shown until it has a photo.</p>}
       </fieldset>
     );
   }

@@ -6,6 +6,7 @@ import type { PageDoc, PageKind, Section, SectionType } from "@/lib/pages";
 import { isCustom } from "@/lib/pages";
 import { Preset, presetsFor, replacedBy } from "./presets";
 import { SECTIONS } from "./schema";
+import SectionIcon from "./SectionIcon";
 
 const BTN = "rounded-lg border border-ink-200 px-3 py-1.5 text-xs font-semibold hover:bg-ink-50 disabled:cursor-not-allowed disabled:opacity-40";
 const PRIMARY = "inline-flex items-center gap-2 rounded-lg bg-ink-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-ink-700 disabled:opacity-40";
@@ -123,7 +124,7 @@ export function LibraryPanel({ items, error, canEdit, toSave, pageTitle, cannotU
                   <button type="button" className={BTN} onClick={() => setEditing(null)}>Cancel</button>
                 </form>
               ) : (
-                <p className="flex items-center gap-2 text-sm font-semibold"><span aria-hidden>{def?.icon}</span><span className="min-w-0 flex-1 truncate">{s.name}</span>
+                <p className="flex items-center gap-2 text-sm font-semibold"><SectionIcon type={s.type} className="text-ink-500" /><span className="min-w-0 flex-1 truncate">{s.name}</span>
                   <span className="shrink-0 text-xs font-normal text-ink-400">{def?.label}</span></p>
               )}
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
