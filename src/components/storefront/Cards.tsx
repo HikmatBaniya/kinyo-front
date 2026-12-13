@@ -13,7 +13,7 @@ export function summary(p: Product) {
   };
 }
 
-type CardProps = { p: Product; design: Design; currency: string; prefix?: string };
+type CardProps = { p: Product; design: Design; currency: string; prefix?: string; priority?: boolean };
 
 /** The heart floats over the photo's top-right corner; it is a sibling of the card link, never inside it. */
 export default function ProductCard(props: CardProps) {
@@ -26,7 +26,7 @@ export default function ProductCard(props: CardProps) {
   );
 }
 
-function CardBody({ p, design, currency, prefix = "" }: CardProps) {
+function CardBody({ p, design, currency, prefix = "", priority = false }: CardProps) {
   const s = summary(p);
   const variant = design.sections.card;
   const font = headingFont();
@@ -35,7 +35,7 @@ function CardBody({ p, design, currency, prefix = "" }: CardProps) {
   const price = `${s.from ? "From " : ""}${formatPrice(s.min, currency)}`;
   const img = p.images[0] ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={mediaUrl(p.images[0])} alt={p.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+    <img src={mediaUrl(p.images[0])} alt={p.title} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
   ) : <Placeholder text={p.title} />;
 
   if (variant === "editorial")

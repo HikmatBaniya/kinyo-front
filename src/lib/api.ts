@@ -59,7 +59,10 @@ export function formatPrice(amount: string | number, currency = "NPR") {
 export async function storefront<T>(path: string, ctx: { host: string; slug: string | null; draft?: string | null }): Promise<T | null> {
   const headers: Record<string, string> = ctx.slug ? { "X-Store-Slug": ctx.slug } : { "X-Store-Host": ctx.host };
   if (ctx.draft) headers["X-Page-Draft"] = ctx.draft;
-  const r = await fetch(`${SERVER_API}/v1/public${path}`, { headers, cache: "no-store" });
+  // Cache public storefront reads briefly at the Next.js edge/server, with tenant identity in the
+  // request headers. Preview requests stay uncached so draft changes appear immediately.
+  const options = ctx.draft ? { headers, cache: "no-store" as const } : { headers, next: { revalidate: 30 } };
+  const r = await fetch(`${SERVER_API}/v1/public${path}`, options);
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`API ${r.status}`);
   return r.json();

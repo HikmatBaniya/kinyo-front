@@ -34,8 +34,8 @@ export function Grid({ products, store, design, prefix }: { products: Product[];
   const stretch = STRETCH[design.sections.card];
   return (
     <ul className={GRID[design.sections.grid]}>
-      {products.map((p) => {
-        const card = <ProductCard p={p} design={design} currency={store.currency} prefix={prefix} />;
+      {products.map((p, i) => {
+        const card = <ProductCard p={p} design={design} currency={store.currency} prefix={prefix} priority={i < 2} />;
         return stretch ? <li key={p.id} className="flex"><div className="w-full">{card}</div></li> : <li key={p.id}>{card}</li>;
       })}
     </ul>
@@ -71,7 +71,7 @@ function FeaturedIntro({ store, products, q, design, prefix, toolbar, narrowed }
         <a href={`${prefix}/products/${hero.slug}`} className="group grid items-center gap-8 md:grid-cols-[1.2fr_1fr]">
           <div className="aspect-[4/5] overflow-hidden bg-ink-100 md:aspect-[5/6]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {hero.images[0] && <img src={mediaUrl(hero.images[0])} alt={hero.title} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />}
+            {hero.images[0] && <img src={mediaUrl(hero.images[0])} alt={hero.title} loading="eager" fetchPriority="high" decoding="async" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />}
           </div>
           <div className="md:pr-10">
             <p className="text-sm text-ink-500">Featured</p>
@@ -138,7 +138,7 @@ export function Banner({ store, design }: { store: Store; design: Design }) {
   const frame = FRAME[design.tokens.frame];
   const img = (cls: string) => (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={mediaUrl(t.banner_url!)} alt={t.banner_title || store.name} className={`w-full object-cover ${cls}`} />
+    <img src={mediaUrl(t.banner_url!)} alt={t.banner_title || store.name} loading="eager" fetchPriority="high" decoding="async" className={`w-full object-cover ${cls}`} />
   );
 
   // Text block. `onPhoto` = sitting on the picture (white or dark text by shade); otherwise on the page or brand colour.

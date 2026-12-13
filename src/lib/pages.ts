@@ -89,7 +89,8 @@ async function fetchPage(kind: PageKind, ctx: { host: string; slug: string | nul
   try {
     const headers: Record<string, string> = ctx.slug ? { "X-Store-Slug": ctx.slug } : { "X-Store-Host": ctx.host };
     if (draft) headers["X-Page-Draft"] = draft; // the editor's preview: unpublished changes
-    const r = await fetch(`${SERVER_API}/v1/public/pages/${kind}`, { headers, cache: "no-store" });
+    const options = draft ? { headers, cache: "no-store" as const } : { headers, next: { revalidate: 30 } };
+    const r = await fetch(`${SERVER_API}/v1/public/pages/${kind}`, options);
     const d = r.ok ? ((await r.json()) as PageDoc) : null;
     return d && Array.isArray(d.sections) ? d : null;
   } catch {
