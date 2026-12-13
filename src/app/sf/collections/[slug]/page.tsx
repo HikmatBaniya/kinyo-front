@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getDraftToken, getStoreCtx } from "@/lib/server";
 import StorePageNotFound from "../../not-found";
-import { Product, Store, storefront } from "@/lib/api";
+import { StorefrontCardProduct, Store, storefront } from "@/lib/api";
 import { resolveDesign } from "@/lib/design";
 import { loadPage } from "@/lib/pages";
 import { CollectionPageBody } from "@/components/storefront/PageSections";
@@ -26,7 +26,7 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
   if (!col) return <StorePageNotFound />;
   const [store, products, page] = await Promise.all([
     storefront<Store>("/store", ctx),
-    storefront<Product[]>(`/products?collection=${encodeURIComponent(col.slug)}&limit=60`, ctx),
+    storefront<StorefrontCardProduct[]>(`/products/cards?collection=${encodeURIComponent(col.slug)}&limit=60`, ctx),
     loadPage("collection", ctx, await getDraftToken()),
   ]);
   if (!store) return <StorePageNotFound />;

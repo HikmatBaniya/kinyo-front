@@ -13,6 +13,10 @@ export type Product = {
   featured: boolean; status: ProductStatus; images: string[]; variants: Variant[]; collection_ids: string[];
   created_at: string; updated_at: string | null;
 };
+export type StorefrontCardProduct = {
+  id: string; title: string; slug: string; images: string[];
+  variants: Pick<Variant, "id" | "price" | "on_hand" | "reserved" | "track_inventory">[];
+};
 export type ProductPage = { items: Product[]; total: number; counts: Record<ProductStatus | "all", number>; brands: string[]; tags: string[] };
 export type Collection = { id: string; title: string; slug: string; products?: number; published?: number };
 import type { DesignOverrides, TemplateId } from "./design";
@@ -70,6 +74,24 @@ export async function storefront<T>(path: string, ctx: { host: string; slug: str
 
 /** Uploaded photos are stored as `/media/...` on the API; external links pass through. */
 export const mediaUrl = (src: string) => (src.startsWith("/media/") ? `${BROWSER_API}${src}` : src);
+
+/** Use Next's image optimizer for our API/Supabase media; untrusted external URLs stay direct. */
+export function optimizedMediaSrcSet(src: string): string | undefined {
+  const absolute = mediaUrl(src);
+  try {
+    const url = new URL(absolute);
+    const apiHosts = [SERVER_API, BROWSER_API].flatMap((base) => {
+      try { return [new URL(base).host]; } catch { return []; }
+    });
+    const trusted = apiHosts.includes(url.host) || (url.protocol === "https:" && url.hostname.endsWith(".supabase.co"));
+    if (!trusted) return undefined;
+    return [256, 384, 640, 828, 1080, 1200, 1920]
+      .map((width) => `/_next/image?url=${encodeURIComponent(absolute)}&w=${width}&q=75 ${width}w`)
+      .join(", ");
+  } catch {
+    return undefined;
+  }
+}
 
 export type AnalyticsPoint = { date: string; orders: number; sales: number; visitors: number };
 export type AnalyticsTotals = { sales: number; orders: number; visitors: number; avg_order: number; conversion: number | null };

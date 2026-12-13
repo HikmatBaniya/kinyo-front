@@ -1,4 +1,4 @@
-import { Product, Store, formatPrice, mediaUrl } from "@/lib/api";
+import { StorefrontCardProduct, Store, formatPrice, mediaUrl, optimizedMediaSrcSet } from "@/lib/api";
 import { CardVariant, Design, GridVariant, headingFont, headingWeight, isSerif } from "@/lib/design";
 import ProductCard from "./Cards";
 import { HeartButton } from "./Wishlist";
@@ -7,7 +7,7 @@ import { CONTENT, hasContent } from "./ContentSections";
 import { DEFAULT_PAGES, PageDoc, designFor, storeFor } from "@/lib/pages";
 
 type P = {
-  store: Store; products: Product[]; q?: string; design: Design; prefix: string;
+  store: Store; products: StorefrontCardProduct[]; q?: string; design: Design; prefix: string;
   toolbar?: React.ReactNode; narrowed?: boolean; total?: number; // filters: bar to show, whether any is applied, matching count
 };
 
@@ -30,7 +30,7 @@ const GRID: Record<GridVariant, string> = {
 /** Boxed cards stretch to the tallest card in their row. */
 const STRETCH: Record<CardVariant, boolean> = { standard: false, editorial: false, bold: true, framed: true, overlay: false };
 
-export function Grid({ products, store, design, prefix }: { products: Product[]; store: Store; design: Design; prefix: string }) {
+export function Grid({ products, store, design, prefix }: { products: StorefrontCardProduct[]; store: Store; design: Design; prefix: string }) {
   const stretch = STRETCH[design.sections.card];
   return (
     <ul className={GRID[design.sections.grid]}>
@@ -71,7 +71,7 @@ function FeaturedIntro({ store, products, q, design, prefix, toolbar, narrowed }
         <a href={`${prefix}/products/${hero.slug}`} className="group grid items-center gap-8 md:grid-cols-[1.2fr_1fr]">
           <div className="aspect-[4/5] overflow-hidden bg-ink-100 md:aspect-[5/6]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {hero.images[0] && <img src={mediaUrl(hero.images[0])} alt={hero.title} loading="eager" fetchPriority="high" decoding="async" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />}
+            {hero.images[0] && <img src={mediaUrl(hero.images[0])} srcSet={optimizedMediaSrcSet(hero.images[0])} sizes="(max-width: 768px) 100vw, 60vw" alt={hero.title} loading="eager" fetchPriority="high" decoding="async" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />}
           </div>
           <div className="md:pr-10">
             <p className="text-sm text-ink-500">Featured</p>
@@ -138,7 +138,7 @@ export function Banner({ store, design }: { store: Store; design: Design }) {
   const frame = FRAME[design.tokens.frame];
   const img = (cls: string) => (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={mediaUrl(t.banner_url!)} alt={t.banner_title || store.name} loading="eager" fetchPriority="high" decoding="async" className={`w-full object-cover ${cls}`} />
+    <img src={mediaUrl(t.banner_url!)} srcSet={optimizedMediaSrcSet(t.banner_url!)} sizes="100vw" alt={t.banner_title || store.name} loading="eager" fetchPriority="high" decoding="async" className={`w-full object-cover ${cls}`} />
   );
 
   // Text block. `onPhoto` = sitting on the picture (white or dark text by shade); otherwise on the page or brand colour.

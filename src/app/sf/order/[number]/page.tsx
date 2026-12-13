@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
-import { Order, OrderStatus, formatPrice, mediaUrl } from "@/lib/api";
+import { Order, OrderStatus, formatPrice, mediaUrl, optimizedMediaSrcSet } from "@/lib/api";
 import { detailText, sf } from "@/components/storefront/CartProvider";
 import { usePrefix } from "@/components/storefront/StorePrefix";
 
@@ -78,7 +78,10 @@ export default function OrderPage() {
       <ul className="mt-8 divide-y divide-ink-100 border-y border-ink-100">
         {order.items.map((i, k) => (
           <li key={k} className="flex items-center gap-3 py-3 text-sm">
-            <div className="h-14 w-12 shrink-0 overflow-hidden bg-ink-100">{/* eslint-disable-next-line @next/next/no-img-element */}{i.image && <img src={mediaUrl(i.image)} alt="" className="h-full w-full object-cover" />}</div>
+            <div className="h-14 w-12 shrink-0 overflow-hidden bg-ink-100">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {i.image && <img src={mediaUrl(i.image)} srcSet={optimizedMediaSrcSet(i.image)} sizes="48px" alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}
+            </div>
             <span className="flex-1">{i.product_title}{i.variant_title !== "Default" && <span className="text-ink-500"> · {i.variant_title}</span>}<br /><span className="text-ink-500">{i.quantity} × {formatPrice(i.unit_price)}</span></span>
             <span className="tnum font-semibold">{formatPrice(i.line_total)}</span>
           </li>

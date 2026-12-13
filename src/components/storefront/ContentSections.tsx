@@ -3,7 +3,7 @@
  * testimonials, FAQ, video, contact). Server components: plain text only, never HTML, so nothing a
  * seller types can run as code. Colours, fonts and corners come from the store's design tokens.
  */
-import { mediaUrl } from "@/lib/api";
+import { mediaUrl, optimizedMediaSrcSet } from "@/lib/api";
 import { Design, headingFont, headingWeight } from "@/lib/design";
 import { Section, Tone, videoEmbed } from "@/lib/pages";
 
@@ -83,7 +83,7 @@ export function ImageText({ s, design, prefix }: Props<"image_text">) {
       <div className="grid items-center gap-8 md:grid-cols-2 md:gap-12">
         {o.image_url && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={mediaUrl(o.image_url)} alt={o.heading ?? ""} loading="lazy"
+          <img src={mediaUrl(o.image_url)} srcSet={optimizedMediaSrcSet(o.image_url)} sizes="(max-width: 768px) 100vw, 50vw" alt={o.heading ?? ""} loading="lazy" decoding="async"
             className={`aspect-[4/3] w-full object-cover ${SMALL_FRAME[design.tokens.frame]} ${o.image_side === "right" ? "md:order-2" : ""}`} />
         )}
         <div className={o.image_url ? "" : "md:col-span-2 max-w-3xl"}>
@@ -112,7 +112,7 @@ export function Gallery({ s, design, prefix }: Props<"gallery">) {
           const body = (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={mediaUrl(st.image_url!)} alt={st.caption ?? ""} loading="lazy" className={`w-full object-cover ${SHAPE[o.shape ?? "square"]} ${SMALL_FRAME[design.tokens.frame]}`} />
+              <img src={mediaUrl(st.image_url!)} srcSet={optimizedMediaSrcSet(st.image_url!)} sizes="(max-width: 768px) 50vw, 25vw" alt={st.caption ?? ""} loading="lazy" decoding="async" className={`w-full object-cover ${SHAPE[o.shape ?? "square"]} ${SMALL_FRAME[design.tokens.frame]}`} />
               {st.caption && <figcaption className="mt-2 text-sm font-medium">{st.caption}</figcaption>}
             </>
           );

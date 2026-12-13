@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import CartProvider from "@/components/storefront/CartProvider";
 import Header from "@/components/storefront/Header";
 import { StorePrefixProvider } from "@/components/storefront/StorePrefix";
@@ -14,8 +15,6 @@ import { designFontClasses } from "@/lib/fonts";
 import { Section, designFor, loadPage, storeFor } from "@/lib/pages";
 import { FooterLinks, MenuBar } from "@/components/storefront/PageSections";
 import SectionFrame from "@/components/storefront/SectionFrame";
-
-export const dynamic = "force-dynamic";
 
 /** Letter tile in the store's brand colour, for stores without a logo. */
 function letterIcon(name: string, brand: string) {
@@ -39,8 +38,28 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
-  const ctx = await getStoreCtx();
-  const draft = await getDraftToken();
+  const [ctx, draft] = await Promise.all([getStoreCtx(), getDraftToken()]);
+  return <Suspense fallback={<StoreLoading />}><StoreLayoutContent ctx={ctx} draft={draft}>{children}</StoreLayoutContent></Suspense>;
+}
+
+function StoreLoading() {
+  return (
+    <div aria-label="Loading store" className="mx-auto min-h-screen max-w-6xl px-5 py-6" role="status">
+      <div className="h-8 w-36 animate-pulse rounded bg-ink-100" />
+      <div className="mt-8 h-56 animate-pulse rounded-2xl bg-ink-100" />
+      <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        {Array.from({ length: 8 }, (_, i) => <div key={i}><div className="aspect-[4/5] animate-pulse rounded-xl bg-ink-100" /><div className="mt-3 h-3 animate-pulse rounded bg-ink-100" /></div>)}
+      </div>
+      <span className="sr-only">Loading store content</span>
+    </div>
+  );
+}
+
+async function StoreLayoutContent({ ctx, draft, children }: {
+  ctx: Awaited<ReturnType<typeof getStoreCtx>>;
+  draft: string | null;
+  children: React.ReactNode;
+}) {
   const [live, page] = await Promise.all([storefront<Store>("/store", ctx), loadPage("layout", ctx, draft)]);
   if (!live) return <>{children}</>;
   // Template preview: shows the saved store with another template (and colour) on top. The saved customizations belong to the saved template, so only that template keeps them.

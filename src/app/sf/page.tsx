@@ -3,7 +3,7 @@ import { getDraftToken, getStoreCtx } from "@/lib/server";
 import Home from "@/components/storefront/Homes";
 import FilterBar from "@/components/storefront/FilterBar";
 import { visibleFilters } from "@/lib/filters";
-import { DEFAULT_FILTERS, Facets, Product, Store, storefront } from "@/lib/api";
+import { DEFAULT_FILTERS, Facets, StorefrontCardProduct, Store, storefront } from "@/lib/api";
 import { resolveDesign } from "@/lib/design";
 import { loadPage } from "@/lib/pages";
 import Link from "next/link";
@@ -12,6 +12,19 @@ type Search = { q?: string; category?: string; min?: string; max?: string; stock
 const SORTS = ["featured", "newest", "price_asc", "price_desc"];
 const PAGE_SIZE = 24;
 const num = (v?: string) => (v && /^\d+(\.\d+)?$/.test(v) ? v : undefined);
+
+async function FilterToolbar({
+  facetsPromise, settings, currency, shape,
+}: {
+  facetsPromise: Promise<Facets | null>;
+  settings: typeof DEFAULT_FILTERS;
+  currency: string;
+  shape: "pill" | "boxed";
+}) {
+  const facets = await facetsPromise;
+  if (!facets || !Object.values(visibleFilters(settings, facets)).some(Boolean)) return null;
+  return <FilterBar settings={settings} facets={facets} currency={currency} shape={shape} />;
+}
 
 export default async function Page({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
@@ -37,9 +50,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   p.set("limit", String(PAGE_SIZE + 1));
   p.set("offset", String((pageNum - 1) * PAGE_SIZE));
 
-  const [products, facets, page] = await Promise.all([
-    storefront<Product[]>(`/products?${p}`, ctx),
-    settings.enabled ? storefront<Facets>(`/facets${filterQs ? `?${filterQs}` : ""}`, ctx) : Promise.resolve(null),
+  // Start facets now, but don't wait for them before streaming the product grid.
+  const facetsPromise = settings.enabled
+    ? storefront<Facets>(`/facets${filterQs ? `?${filterQs}` : ""}`, ctx)
+    : null;
+  const [products, page] = await Promise.all([
+    storefront<StorefrontCardProduct[]>(`/products/cards?${p}`, ctx),
     loadPage("home", ctx, await getDraftToken()),
   ]);
   if (!products) return <p className="py-24 text-center text-ink-500">Store not found.</p>;
@@ -47,8 +63,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
 
   const design = resolveDesign(store.theme);
   const narrowed = settings.enabled && /(?:^|&)(collection|min_price|max_price|in_stock|on_sale)=/.test(filterQs);
-  const show = facets && Object.values(visibleFilters(settings, facets)).some(Boolean);
-  const toolbar = show ? <Suspense><FilterBar settings={settings} facets={facets} currency={store.currency} shape={design.tokens.controls} /></Suspense> : undefined;
+  const toolbar = facetsPromise ? <Suspense fallback={<div aria-hidden className="mb-4 h-10" />}>
+    <FilterToolbar facetsPromise={facetsPromise} settings={settings} currency={store.currency} shape={design.tokens.controls} />
+  </Suspense> : undefined;
 
   const pageHref = (n: number) => {
     const query = new URLSearchParams();
@@ -61,7 +78,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   const hasProductsSection = page.sections.some((s) => s.type === "products" && !s.hidden);
 
   return <>
-    <Home page={page} store={store} products={visibleProducts} q={sp.q} design={design} prefix={ctx.prefix} toolbar={toolbar} narrowed={narrowed} total={facets?.total} />
+    <Home page={page} store={store} products={visibleProducts} q={sp.q} design={design} prefix={ctx.prefix} toolbar={toolbar} narrowed={narrowed} />
     {hasProductsSection && (pageNum > 1 || products.length > PAGE_SIZE) && <nav aria-label="Product pages" className="mx-auto mt-10 flex max-w-6xl justify-center gap-3 px-5">
       {pageNum > 1 && <Link prefetch={false} href={pageHref(pageNum - 1)} className="rounded-full border border-ink-200 px-5 py-2 text-sm font-semibold hover:bg-ink-50">Previous products</Link>}
       {products.length > PAGE_SIZE && <Link prefetch={false} href={pageHref(pageNum + 1)} className="rounded-full border border-ink-200 px-5 py-2 text-sm font-semibold hover:bg-ink-50">More products</Link>}
