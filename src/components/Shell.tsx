@@ -1,4 +1,5 @@
 "use client";
+import { useDebounce } from "@/lib/useDebounce";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Logo from "./Logo";
 import UserAvatar from "./UserAvatar";
@@ -113,8 +114,9 @@ function Search({ storeId }: { storeId: string }) {
       .then(([orders, products]) => setSrc({ orders, products }));
   }
 
+  const dq = useDebounce(q, 200);
   const hits = useMemo<Hit[]>(() => {
-    const t = q.trim().toLowerCase().replace(/^#/, "");
+    const t = dq.trim().toLowerCase().replace(/^#/, "");
     if (!t || !src) return [];
     const out: Hit[] = [];
     src.products.filter((p) => p.status !== "archived" && (p.title.toLowerCase().includes(t) || p.variants.some((v) => v.sku.toLowerCase().includes(t)))).slice(0, 4)
@@ -128,7 +130,7 @@ function Search({ storeId }: { storeId: string }) {
       out.push({ kind: "Customer", title: o.customer_name, sub: `${o.phone} · ${o.city}`, href: `${base}/customers?q=${encodeURIComponent(o.phone)}` });
     });
     return out;
-  }, [q, src, base]);
+  }, [dq, src, base]);
 
   return (
     <div ref={ref} className="relative w-full max-w-md">
