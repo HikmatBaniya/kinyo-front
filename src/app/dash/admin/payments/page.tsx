@@ -25,6 +25,24 @@ export default function AdminPaymentsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [formError, setFormError] = useState("");
   const [success, setSuccess] = useState("");
+  const [q, setQ] = useState("");
+  const [statusF, setStatusF] = useState("");
+  const [providerF, setProviderF] = useState("");
+  const [sort, setSort] = useState("new");
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(10);
+  const storeMap = useMemo(() => new Map((stores ?? []).map((s) => [s.id, s.name])), [stores]);
+  const storeName = (id: string) => storeMap.get(id) ?? `Store ${id.slice(0, 8)}…`;
+  const statuses = useMemo(() => [...new Set((data ?? []).map((p) => p.status))], [data]);
+  const providers = useMemo(() => [...new Set((data ?? []).map((p) => p.provider))], [data]);
+  const filtered = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    const rows = (data ?? []).filter((p) => (!statusF || p.status === statusF) && (!providerF || p.provider === providerF) && (!t || [p.plan_name, storeMap.get(p.tenant_id), p.tenant_id, p.provider_ref, p.transaction_uuid, p.manual_note].some((v) => v?.toLowerCase().includes(t))));
+    const ts = (p: Payment) => (p.created_at ? Date.parse(p.created_at) : 0);
+    return rows.sort((x, y) => sort === "old" ? ts(x) - ts(y) : sort === "high" ? y.amount - x.amount : sort === "low" ? x.amount - y.amount : ts(y) - ts(x));
+  }, [data, q, statusF, providerF, sort, storeMap]);
+  const pages = Math.max(1, Math.ceil(filtered.length / size));
+  const pageRows = filtered.slice((Math.min(page, pages) - 1) * size, Math.min(page, pages) * size);
   const chosenPlan = plans.find((p) => p.id === planId);
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault(); setBusy(true); setFormError(""); setSuccess("");
@@ -62,15 +80,37 @@ export default function AdminPaymentsPage() {
         </div>
       </div>}
       <Panel className="overflow-hidden">
-        <div className="grid grid-cols-[1fr_auto] gap-3 border-b border-ink-100 bg-ink-50/60 px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-ink-500 sm:grid-cols-[1fr_auto_auto]"><span>Payment / store</span><span className="text-right">Amount</span><span className="hidden text-right sm:block">Status</span></div>
-        {!data ? <div className="space-y-3 p-5"><Skel className="h-12" /><Skel className="h-12" /></div> : data.length === 0 ? <p className="p-6 text-center text-sm text-ink-500">No subscription payments have been started.</p> : (
-          <div className="divide-y divide-ink-100">{data.map((p) => (
-            <div key={p.id} className="grid grid-cols-[1fr_auto] items-center gap-3 px-5 py-4 text-sm sm:grid-cols-[1fr_auto_auto]">
-              <div className="min-w-0"><p className="font-semibold">{p.plan_name} <span className="font-normal capitalize text-ink-500">· {p.provider === "manual" ? "Manual" : p.provider}</span></p><a href={dash(`/admin/stores/${p.tenant_id}`)} className="mt-0.5 block truncate text-xs text-ink-500 underline">Store {p.tenant_id}</a><p className="mt-1 break-all font-mono text-[11px] text-ink-400">{p.provider_ref || p.transaction_uuid}</p><p className="mt-1 text-xs text-ink-400">{p.created_at ? new Date(p.created_at).toLocaleString() : ""}</p>{p.manual_note && <p className="mt-1 text-xs text-ink-500">{p.manual_note}</p>}{p.failure_reason && <p className="mt-1 text-xs text-magenta-600">{p.failure_reason}</p>}</div>
-              <p className="text-right font-bold">Rs. {p.amount.toLocaleString("en-IN")}</p><p className={`col-span-2 text-right text-xs font-semibold capitalize sm:col-span-1 ${p.status === "paid" ? "text-leaf-600" : p.status === "failed" || p.status === "verification_error" ? "text-magenta-600" : "text-marigold-600"}`}>{p.status.replaceAll("_", " ")}</p>
+        <div className="grid gap-3 border-b border-ink-100 p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr]">
+          <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Search store, plan, reference…" className="h-10 rounded-xl border border-ink-200 px-3.5 text-sm focus:border-ink-900 focus:outline-none focus:ring-4 focus:ring-marigold-500/20" />
+          <select value={statusF} onChange={(e) => { setStatusF(e.target.value); setPage(1); }} className="h-10 rounded-xl border border-ink-200 bg-white px-3 text-sm capitalize"><option value="">All statuses</option>{statuses.map((s) => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}</select>
+          <select value={providerF} onChange={(e) => { setProviderF(e.target.value); setPage(1); }} className="h-10 rounded-xl border border-ink-200 bg-white px-3 text-sm capitalize"><option value="">All providers</option>{providers.map((s) => <option key={s} value={s}>{s}</option>)}</select>
+          <select value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }} className="h-10 rounded-xl border border-ink-200 bg-white px-3 text-sm"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="high">Amount: high → low</option><option value="low">Amount: low → high</option></select>
+        </div>
+        <div className="hidden grid-cols-[2fr_1fr_1fr_auto] gap-4 border-b border-ink-100 bg-ink-50/60 px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-ink-500 md:grid"><span>Payment / store</span><span>Date</span><span className="text-right">Amount</span><span className="w-28 text-right">Status</span></div>
+        {!data ? <div className="space-y-3 p-5"><Skel className="h-12" /><Skel className="h-12" /></div> : filtered.length === 0 ? <p className="p-10 text-center text-sm text-ink-500">{data.length ? "No payments match these filters." : "No subscription payments have been started."}</p> : (
+          <div className="divide-y divide-ink-100">{pageRows.map((p) => (
+            <div key={p.id} className="grid grid-cols-[1fr_auto] items-start gap-x-4 gap-y-1 px-5 py-4 text-sm transition hover:bg-ink-50/50 md:grid-cols-[2fr_1fr_1fr_auto] md:items-center">
+              <div className="min-w-0">
+                <p className="font-semibold">{p.plan_name} <span className="ml-1 rounded-md bg-ink-100 px-1.5 py-0.5 text-[11px] font-medium capitalize text-ink-600">{p.provider}</span></p>
+                <a href={dash(`/admin/stores/${p.tenant_id}`)} className="mt-0.5 block truncate text-xs text-ink-600 hover:underline">{storeName(p.tenant_id)}</a>
+                <p className="mt-1 truncate font-mono text-[11px] text-ink-400" title={p.provider_ref || p.transaction_uuid}>{p.provider_ref || p.transaction_uuid}</p>
+                {p.manual_note && <p className="mt-1 text-xs text-ink-500">{p.manual_note}</p>}
+                {p.failure_reason && <p className="mt-1 text-xs text-magenta-600">{p.failure_reason}</p>}
+              </div>
+              <p className="order-last col-span-2 text-xs text-ink-500 md:order-none md:col-span-1">{p.created_at ? new Date(p.created_at).toLocaleString() : "—"}</p>
+              <p className="text-right font-bold tabular-nums">Rs. {p.amount.toLocaleString("en-IN")}</p>
+              <span className={`col-span-2 justify-self-end rounded-full px-2.5 py-1 text-xs font-semibold capitalize md:col-span-1 md:w-28 md:text-center ${p.status === "paid" ? "bg-leaf-600/10 text-leaf-600" : p.status === "failed" || p.status === "verification_error" ? "bg-magenta-600/10 text-magenta-600" : "bg-marigold-500/15 text-marigold-600"}`}>{p.status.replaceAll("_", " ")}</span>
             </div>
           ))}</div>
         )}
+        {filtered.length > 0 && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 px-5 py-3 text-sm text-ink-600">
+          <div className="flex items-center gap-2"><span>Showing {(page - 1) * size + 1}–{Math.min(page * size, filtered.length)} of {filtered.length}</span><select value={size} onChange={(e) => { setSize(Number(e.target.value)); setPage(1); }} className="h-8 rounded-lg border border-ink-200 bg-white px-2 text-xs">{[10, 25, 50, 100].map((n) => <option key={n} value={n}>{n} / page</option>)}</select></div>
+          <div className="flex items-center gap-1">
+            <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)} className="rounded-lg border border-ink-200 px-3 py-1.5 font-medium hover:bg-ink-50 disabled:opacity-40">Prev</button>
+            <span className="px-2 tabular-nums">{page} / {pages}</span>
+            <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)} className="rounded-lg border border-ink-200 px-3 py-1.5 font-medium hover:bg-ink-50 disabled:opacity-40">Next</button>
+          </div>
+        </div>}
       </Panel>
       <p className="mt-3 text-xs text-ink-500">Online payments are marked paid only after provider verification. Manual entries are recorded by the superadmin with a unique reference.</p>
     </Shell>
