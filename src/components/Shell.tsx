@@ -334,9 +334,9 @@ export default function Shell({ children, storeId, path, title }: { children: Re
               <div className="space-y-0.5">
                 <Item href={`${base}/team`} label="Team" icon="team" active={is("/team")} />
                 <Item href={`${base}/brand`} label="Brand and theme" icon="brush" active={is("/brand")} />
-                <Item href={`${base}/billing`} label="Billing" icon="card" active={is("/billing")} />
                 <Item href={`${base}/integrations`} label="Integrations" icon="integrations" active={is("/integrations")} />
                 <Item href={`${base}/settings`} label="Settings" icon="gear" active={is("/settings")} />
+                <Item href={`${base}/billing`} label="Billing" icon="card" active={is("/billing")} />
               </div>
             </>
           ) : (
