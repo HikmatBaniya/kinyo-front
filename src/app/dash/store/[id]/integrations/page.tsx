@@ -4,6 +4,7 @@ import { useStoreId } from "@/components/StoreShell";
 import { Button, PageHeader, Skel } from "@/components/ui";
 import { MyStore, PaymentMode } from "@/lib/api";
 import { call, useBusy, useLoad } from "@/lib/client";
+import { useToasts } from "@/components/list";
 
 type Settings = { khalti_enabled: boolean; payment_mode: PaymentMode; khalti_public_key: string | null; has_khalti_secret: boolean };
 type DiscordChannel = "basic" | "orders" | "payments" | "system_alerts" | "reports";
@@ -26,7 +27,7 @@ export default function IntegrationsPage() {
   const [mode, setMode] = useState<PaymentMode>("cod");
   const [publicKey, setPublicKey] = useState("");
   const [secretKey, setSecretKey] = useState("");
-  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const { toast, toasts } = useToasts();
   const [busy, run] = useBusy();
 
   useEffect(() => {
@@ -37,7 +38,7 @@ export default function IntegrationsPage() {
     ]).then(([s, d]) => {
       setSettings(s); setMode(s.payment_mode); setPublicKey(s.khalti_public_key ?? "");
       setDiscord(d);
-    }).catch((e) => setNotice({ ok: false, text: (e as Error).message }));
+    }).catch((e) => toast((e as Error).message || "Could not load integration settings.", "err"));
   }, [id]);
 
   async function saveMode() {
@@ -45,8 +46,8 @@ export default function IntegrationsPage() {
       try {
         await call("/store/settings", { method: "PATCH", storeId: id, body: { payment_mode: mode } });
         setSettings((s) => s ? { ...s, payment_mode: mode } : s);
-        setNotice({ ok: true, text: "Checkout payment options updated." });
-      } catch (e) { setNotice({ ok: false, text: (e as Error).message }); }
+        toast("Checkout payment options updated.");
+      } catch (e) { toast((e as Error).message, "err"); }
     });
   }
 
@@ -58,8 +59,8 @@ export default function IntegrationsPage() {
           khalti_enabled: true, khalti_public_key: publicKey.trim(), khalti_secret_key: secretKey.trim() || undefined,
         } });
         setSettings((s) => s ? { ...s, khalti_enabled: true, khalti_public_key: publicKey.trim(), has_khalti_secret: true } : s);
-        setSecretKey(""); setNotice({ ok: true, text: "Khalti is connected to this store." });
-      } catch (e) { setNotice({ ok: false, text: (e as Error).message }); }
+        setSecretKey(""); toast("Khalti is connected to this store.");
+      } catch (e) { toast((e as Error).message, "err"); }
     });
   }
 
@@ -69,8 +70,8 @@ export default function IntegrationsPage() {
       try {
         await call("/store/settings", { method: "PATCH", storeId: id, body: { khalti_enabled: false, payment_mode: nextMode } });
         setMode(nextMode); setSettings((s) => s ? { ...s, khalti_enabled: false, payment_mode: nextMode } : s);
-        setNotice({ ok: true, text: "Khalti disconnected. Existing orders are unchanged." });
-      } catch (e) { setNotice({ ok: false, text: (e as Error).message }); }
+        toast("Khalti disconnected. Existing orders are unchanged.");
+      } catch (e) { toast((e as Error).message, "err"); }
     });
   }
 
@@ -80,9 +81,9 @@ export default function IntegrationsPage() {
       try {
         await call(`/store/discord/channels/${channel}`, { method: "PUT", storeId: id, body: { webhook_url: webhookUrl.trim(), daily_reports: dailyReports, weekly_reports: weeklyReports } });
         setDiscord((s) => s ? { ...s, channels: { ...s.channels, [channel]: true }, ...(channel === "reports" ? { daily_reports: dailyReports, weekly_reports: weeklyReports } : {}) } : s);
-        setNotice({ ok: true, text: "Discord channel saved securely." });
+        toast("Discord channel saved securely.");
         saved = true;
-      } catch (e) { setNotice({ ok: false, text: (e as Error).message }); }
+      } catch (e) { toast((e as Error).message, "err"); }
     });
     return saved;
   }
@@ -92,8 +93,8 @@ export default function IntegrationsPage() {
       try {
         await call("/store/discord/reports/schedule", { method: "PATCH", storeId: id, body: { daily, weekly } });
         setDiscord((s) => s ? { ...s, daily_reports: daily, weekly_reports: weekly } : s);
-        setNotice({ ok: true, text: "Report schedule saved." });
-      } catch (e) { setNotice({ ok: false, text: (e as Error).message }); }
+        toast("Report schedule saved.");
+      } catch (e) { toast((e as Error).message, "err"); }
     });
   }
 
@@ -101,8 +102,8 @@ export default function IntegrationsPage() {
     await run(async () => {
       try {
         await call(`/store/discord/channels/${channel}/test`, { method: "POST", storeId: id });
-        setNotice({ ok: true, text: "Test message sent to this Discord channel." });
-      } catch (e) { setNotice({ ok: false, text: (e as Error).message }); }
+        toast("Test message sent to this Discord channel.");
+      } catch (e) { toast((e as Error).message, "err"); }
     });
   }
 
@@ -111,8 +112,8 @@ export default function IntegrationsPage() {
       try {
         await call(`/store/discord/channels/${channel}`, { method: "DELETE", storeId: id });
         setDiscord((s) => s ? { ...s, channels: { ...s.channels, [channel]: false } } : s);
-        setNotice({ ok: true, text: "Discord channel disconnected." });
-      } catch (e) { setNotice({ ok: false, text: (e as Error).message }); }
+        toast("Discord channel disconnected.");
+      } catch (e) { toast((e as Error).message, "err"); }
     });
   }
 
@@ -120,14 +121,13 @@ export default function IntegrationsPage() {
 
   return <div className="mx-auto max-w-5xl pb-12">
     <PageHeader title="Integrations" sub="Connect payment and business tools to your store." />
+    {toasts}
     {!owner && <p className="mb-5 rounded-2xl border border-ink-200 bg-white px-4 py-3 text-sm text-ink-600">You&apos;re a {store.role}. Only the owner can change integrations.</p>}
 
     <div className="mb-5 flex gap-2 overflow-x-auto border-b border-ink-200" role="tablist" aria-label="Integrations">
-      <button role="tab" aria-selected={tab === "khalti"} onClick={() => { setTab("khalti"); setNotice(null); }} className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm ${tab === "khalti" ? "border-ink-900 font-semibold text-ink-900" : "border-transparent font-medium text-ink-500 hover:text-ink-900"}`}><KhaltiMark/>Khalti</button>
-      <button role="tab" aria-selected={tab === "discord"} onClick={() => { setTab("discord"); setNotice(null); }} className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm ${tab === "discord" ? "border-ink-900 font-semibold text-ink-900" : "border-transparent font-medium text-ink-500 hover:text-ink-900"}`}><DiscordMark/>Discord</button>
+      <button role="tab" aria-selected={tab === "khalti"} onClick={() => setTab("khalti")} className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm ${tab === "khalti" ? "border-ink-900 font-semibold text-ink-900" : "border-transparent font-medium text-ink-500 hover:text-ink-900"}`}><KhaltiMark/>Khalti</button>
+      <button role="tab" aria-selected={tab === "discord"} onClick={() => setTab("discord")} className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm ${tab === "discord" ? "border-ink-900 font-semibold text-ink-900" : "border-transparent font-medium text-ink-500 hover:text-ink-900"}`}><DiscordMark/>Discord</button>
     </div>
-
-    {notice && <p role={notice.ok ? "status" : "alert"} className={`mb-5 rounded-xl px-4 py-3 text-sm font-medium ${notice.ok ? "bg-leaf-100 text-leaf-600" : "bg-magenta-100 text-magenta-600"}`}>{notice.text}</p>}
 
     {tab === "discord" ? <DiscordPanel discord={discord} owner={!!owner} busy={busy} onSave={saveDiscordChannel} onSchedule={saveReportSchedule} onTest={sendDiscordTest} onDisconnect={disconnectDiscordChannel} /> : <>
 
@@ -145,7 +145,7 @@ export default function IntegrationsPage() {
       <div className="mt-5 grid gap-3 md:grid-cols-3">{modes.map((m) => {
         const selected = mode === m.id;
         const needsKhalti = m.id !== "cod" && !settings.khalti_enabled;
-        return <button key={m.id} type="button" disabled={!owner} onClick={() => { setMode(m.id); setNotice(null); }} className={`relative rounded-2xl border p-4 text-left transition ${selected ? "border-ink-900 bg-ink-50 ring-2 ring-ink-900/5" : "border-ink-200 hover:border-ink-400"} disabled:cursor-default`}>
+        return <button key={m.id} type="button" disabled={!owner} onClick={() => setMode(m.id)} className={`relative rounded-2xl border p-4 text-left transition ${selected ? "border-ink-900 bg-ink-50 ring-2 ring-ink-900/5" : "border-ink-200 hover:border-ink-400"} disabled:cursor-default`}>
           <span className={`grid h-10 w-10 place-items-center rounded-xl text-lg font-bold ${m.id === "khalti" ? "bg-[#5b2bbf] text-white" : selected ? "bg-ink-900 text-white" : "bg-ink-100 text-ink-700"}`}>{m.mark}</span>
           <span className="mt-4 block text-sm font-bold text-ink-900">{m.title}</span><span className="mt-1 block min-h-10 text-xs leading-relaxed text-ink-500">{m.description}</span>
           <span className="mt-4 flex items-center justify-between border-t border-ink-100 pt-3 text-xs">{needsKhalti ? <span className="font-medium text-marigold-600">Connect Khalti first</span> : <span className="text-ink-400">{selected ? "Selected" : ""}</span>}<span className={`grid h-5 w-5 place-items-center rounded-full border ${selected ? "border-ink-900 bg-ink-900 text-white" : "border-ink-300"}`}>{selected ? "✓" : ""}</span></span>
