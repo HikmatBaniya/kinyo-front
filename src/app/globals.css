@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-body), system-ui, sans-serif;
-  --font-serif-face: var(--font-serif), Georgia, serif;
-  --font-display: var(--font-head), var(--font-body), sans-serif;
+  --font-sans: 'Segoe UI', Arial, system-ui, sans-serif;
+  --font-serif-face: Georgia, 'Times New Roman', serif;
+  --font-display: 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif;
 }
 
 /* Not inline: utilities read these colours through var(), so a dark storefront can swap them. */
@@ -33,7 +33,7 @@
 :root { --brand: #14183a; }
 
 html { -webkit-text-size-adjust: 100%; }
-body { background: var(--color-ink-50); color: var(--color-ink-900); font-family: var(--font-sans); }
+body { background: var(--color-ink-50); color: var(--color-ink-900); font-family: 'Segoe UI', Arial, system-ui, sans-serif; }
 h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0.02em; }
 .tnum { font-variant-numeric: tabular-nums; }
 

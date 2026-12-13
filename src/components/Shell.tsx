@@ -29,6 +29,7 @@ const I = {
   plus: "M12 5v14M5 12h14",
   grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   card: "M3 6h18v12H3zM3 10h18M7 15h4",
+  integrations: "M8 7h8M8 17h8M7 4v6M17 14v6M7 10a3 3 0 100 6 3 3 0 000-6zM17 8a3 3 0 100-6 3 3 0 000 6z",
 };
 const Icon = ({ d, s = 18 }: { d: string; s?: number }) => (
   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
@@ -270,7 +271,7 @@ export default function Shell({ children, storeId, path, title }: { children: Re
   );
   const section = (t: string) => <p className="px-3 pb-2 pt-6 text-[11px] font-bold uppercase tracking-[0.14em] text-ink-500">{t}</p>;
   const is = (seg: string) => inStore && here.endsWith(seg);
-  const pageName = title ?? (is("/orders") ? "Orders" : is("/analytics") ? "Analytics" : is("/products") ? "Products" : is("/categories") ? "Categories" : is("/customers") ? "Customers" : is("/team") ? "Team" : is("/brand") ? "Brand and theme" : is("/settings") ? "Settings" : is("/billing") ? "Billing" : storeId ? "Home" : here === "/admin" ? "Platform overview" : here === "/admin/stores" ? "Platform stores" : here === "/admin/plans" ? "Plans" : here === "/admin/payments" ? "Payments" : here === "/admin/users" ? "Users" : here === "/admin/activity" ? "Activity" : here === "/admin/settings" ? "Platform settings" : here === "/profile" ? "Profile" : "All stores");
+  const pageName = title ?? (is("/orders") ? "Orders" : is("/analytics") ? "Analytics" : is("/products") ? "Products" : is("/categories") ? "Categories" : is("/customers") ? "Customers" : is("/team") ? "Team" : is("/brand") ? "Brand and theme" : is("/integrations") ? "Integrations" : is("/settings") ? "Settings" : is("/billing") ? "Billing" : storeId ? "Home" : here === "/admin" ? "Platform overview" : here === "/admin/stores" ? "Platform stores" : here === "/admin/plans" ? "Plans" : here === "/admin/payments" ? "Payments" : here === "/admin/users" ? "Users" : here === "/admin/activity" ? "Activity" : here === "/admin/settings" ? "Platform settings" : here === "/profile" ? "Profile" : "All stores");
 
   // First visit with no store yet: a menu with nothing in it only distracts, so show a slim top bar
   // and give the onboarding the full width. The sidebar appears once the first store exists.
@@ -334,6 +335,7 @@ export default function Shell({ children, storeId, path, title }: { children: Re
                 <Item href={`${base}/team`} label="Team" icon="team" active={is("/team")} />
                 <Item href={`${base}/brand`} label="Brand and theme" icon="brush" active={is("/brand")} />
                 <Item href={`${base}/billing`} label="Billing" icon="card" active={is("/billing")} />
+                <Item href={`${base}/integrations`} label="Integrations" icon="integrations" active={is("/integrations")} />
                 <Item href={`${base}/settings`} label="Settings" icon="gear" active={is("/settings")} />
               </div>
             </>
