@@ -22,9 +22,15 @@ export async function middleware(req: NextRequest) {
   // Internal route groups are not reachable by URL directly.
   if (/^\/(sf|dash|mkt)(\/|$)/.test(pathname)) return rewrite(req, "/sf/not-found-page", { host });
 
+  // Provider callbacks and older links may include an internal `/dash` segment
+  // after the public `/app` prefix. Normalize both public path-mode forms here.
+  if (pathname === "/app" || pathname.startsWith("/app/")) {
+    const internalPath = pathname.startsWith("/app/dash/") ? pathname.slice(4) : `/dash${pathname.slice(4)}`;
+    return rewrite(req, internalPath, { host });
+  }
+
   if (PATH_MODE) {
     if (pathname === "/") return rewrite(req, "/mkt", { host });
-    if (pathname === "/app" || pathname.startsWith("/app/")) return rewrite(req, `/dash${pathname.slice(4)}`, { host });
     const m = pathname.match(/^\/s\/([a-z0-9-]+)(\/.*)?$/);
     if (m) return rewrite(req, `/sf${m[2] ?? ""}`, { host, slug: m[1] });
     return rewrite(req, "/sf/not-found-page", { host });
