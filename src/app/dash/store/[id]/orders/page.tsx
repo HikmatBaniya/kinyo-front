@@ -566,6 +566,7 @@ function Drawer({ id, storeId, initial, onClose, onMove, onPrev, onNext }: {
                 </ul>
                 <dl className="tnum mt-3 space-y-1.5 px-1 text-sm">
                   <div className="flex justify-between"><dt className="text-ink-500">Subtotal</dt><dd>{formatPrice(o.subtotal)}</dd></div>
+                  {Number(o.discount) > 0 && <div className="flex justify-between"><dt className="text-ink-500">Discount{o.coupon_code ? ` (${o.coupon_code})` : ""}</dt><dd className="font-medium text-emerald-700">−{formatPrice(o.discount)}</dd></div>}
                   <div className="flex justify-between"><dt className="text-ink-500">Delivery</dt><dd>{Number(o.shipping) ? formatPrice(o.shipping) : "Free"}</dd></div>
                   <div className="flex justify-between border-t border-ink-100 pt-2 text-base font-bold"><dt>{o.payment_status === "paid" ? "Collected" : "Collect on delivery"}</dt><dd>{formatPrice(o.total)}</dd></div>
                 </dl>

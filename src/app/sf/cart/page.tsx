@@ -6,6 +6,7 @@ import { useCart } from "@/components/storefront/CartProvider";
 import { usePrefix } from "@/components/storefront/StorePrefix";
 import { useBusy } from "@/lib/client";
 import { PageLoading } from "@/components/ui";
+import CouponBox from "@/components/storefront/CouponBox";
 
 export default function CartPage() {
   const { cart, setQty } = useCart();
@@ -22,7 +23,7 @@ export default function CartPage() {
       </div>
     );
   const blocked = cart.lines.some((l) => !l.ok);
-  const toFree = cart.free_shipping_over ? Number(cart.free_shipping_over) - Number(cart.subtotal) : 0;
+  const toFree = cart.free_shipping_over ? Number(cart.free_shipping_over) - (Number(cart.subtotal) - Number(cart.discount)) : 0;
 
   return (
     <div className="grid gap-10 lg:grid-cols-[1fr_360px]">
@@ -59,8 +60,10 @@ export default function CartPage() {
       </div>
       <aside className="h-fit border border-ink-200 bg-surface p-6" style={{ borderRadius: "var(--r)" }}>
         <h2 className="text-lg font-semibold">Order summary</h2>
+        <CouponBox />
         <dl className="tnum mt-4 space-y-2 text-sm">
           <div className="flex justify-between"><dt className="text-ink-500">Subtotal</dt><dd>{formatPrice(cart.subtotal)}</dd></div>
+          {Number(cart.discount) > 0 && <div className="flex justify-between"><dt className="text-ink-500">Discount{cart.coupon_code ? ` (${cart.coupon_code})` : ""}</dt><dd className="font-medium text-emerald-700">−{formatPrice(cart.discount)}</dd></div>}
           <div className="flex justify-between"><dt className="text-ink-500">Delivery</dt><dd>{Number(cart.shipping) === 0 ? "Free" : formatPrice(cart.shipping)}</dd></div>
           <div className="flex justify-between border-t border-ink-100 pt-3 text-base font-semibold"><dt>Pay on delivery</dt><dd>{formatPrice(cart.total)}</dd></div>
         </dl>
