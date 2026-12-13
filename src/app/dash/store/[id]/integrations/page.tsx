@@ -6,8 +6,8 @@ import { MyStore, PaymentMode } from "@/lib/api";
 import { call, useBusy, useLoad } from "@/lib/client";
 
 type Settings = { khalti_enabled: boolean; payment_mode: PaymentMode; khalti_public_key: string | null; has_khalti_secret: boolean };
-type DiscordChannel = "basic" | "orders" | "payments" | "system_alerts";
-type DiscordSettings = { channels: Record<DiscordChannel, boolean> };
+type DiscordChannel = "basic" | "orders" | "payments" | "system_alerts" | "reports";
+type DiscordSettings = { channels: Record<DiscordChannel, boolean>; daily_reports: boolean; weekly_reports: boolean };
 const input = "h-11 w-full rounded-xl border border-ink-200 bg-white px-3.5 text-sm transition placeholder:text-ink-400 focus:border-ink-900 focus:outline-none focus:ring-4 focus:ring-marigold-500/20 disabled:bg-ink-50";
 const modes: { id: PaymentMode; title: string; description: string; mark: string }[] = [
   { id: "cod", title: "Cash on delivery", description: "Customers pay in cash when their order arrives.", mark: "↓" },
@@ -74,17 +74,27 @@ export default function IntegrationsPage() {
     });
   }
 
-  async function saveDiscordChannel(channel: DiscordChannel, webhookUrl: string): Promise<boolean> {
+  async function saveDiscordChannel(channel: DiscordChannel, webhookUrl: string, dailyReports: boolean, weeklyReports: boolean): Promise<boolean> {
     let saved = false;
     await run(async () => {
       try {
-        await call(`/store/discord/channels/${channel}`, { method: "PUT", storeId: id, body: { webhook_url: webhookUrl.trim() } });
-        setDiscord((s) => s ? { ...s, channels: { ...s.channels, [channel]: true } } : s);
+        await call(`/store/discord/channels/${channel}`, { method: "PUT", storeId: id, body: { webhook_url: webhookUrl.trim(), daily_reports: dailyReports, weekly_reports: weeklyReports } });
+        setDiscord((s) => s ? { ...s, channels: { ...s.channels, [channel]: true }, ...(channel === "reports" ? { daily_reports: dailyReports, weekly_reports: weeklyReports } : {}) } : s);
         setNotice({ ok: true, text: "Discord channel saved securely." });
         saved = true;
       } catch (e) { setNotice({ ok: false, text: (e as Error).message }); }
     });
     return saved;
+  }
+
+  async function saveReportSchedule(daily: boolean, weekly: boolean) {
+    await run(async () => {
+      try {
+        await call("/store/discord/reports/schedule", { method: "PATCH", storeId: id, body: { daily, weekly } });
+        setDiscord((s) => s ? { ...s, daily_reports: daily, weekly_reports: weekly } : s);
+        setNotice({ ok: true, text: "Report schedule saved." });
+      } catch (e) { setNotice({ ok: false, text: (e as Error).message }); }
+    });
   }
 
   async function sendDiscordTest(channel: DiscordChannel) {
@@ -119,7 +129,7 @@ export default function IntegrationsPage() {
 
     {notice && <p role={notice.ok ? "status" : "alert"} className={`mb-5 rounded-xl px-4 py-3 text-sm font-medium ${notice.ok ? "bg-leaf-100 text-leaf-600" : "bg-magenta-100 text-magenta-600"}`}>{notice.text}</p>}
 
-    {tab === "discord" ? <DiscordPanel discord={discord} owner={!!owner} busy={busy} onSave={saveDiscordChannel} onTest={sendDiscordTest} onDisconnect={disconnectDiscordChannel} /> : <>
+    {tab === "discord" ? <DiscordPanel discord={discord} owner={!!owner} busy={busy} onSave={saveDiscordChannel} onSchedule={saveReportSchedule} onTest={sendDiscordTest} onDisconnect={disconnectDiscordChannel} /> : <>
 
     <section className="relative mb-5 overflow-hidden rounded-3xl bg-[#24105f] p-6 text-white sm:p-8">
       <div className="absolute -right-12 -top-24 h-64 w-64 rounded-full bg-[#7046d7]/60 blur-3xl" />
@@ -166,19 +176,22 @@ const discordCategories: { id: DiscordChannel; title: string; description: strin
   { id: "orders", title: "Orders", description: "Order activity", detail: "A message when a customer places an order, including order number, total and payment method.", icon: "O" },
   { id: "payments", title: "Payments", description: "Payment confirmations", detail: "A message after an online Khalti payment is verified as paid.", icon: "$" },
   { id: "system_alerts", title: "System alerts", description: "Checkout and service issues", detail: "A message when a Khalti checkout cannot start or a payment status cannot be verified.", icon: "!" },
+  { id: "reports", title: "Reports", description: "Daily and weekly performance", detail: "Store performance summaries for owners and leadership.", icon: "R" },
 ];
 
-function DiscordPanel({ discord, owner, busy, onSave, onTest, onDisconnect }: { discord: DiscordSettings; owner: boolean; busy: boolean; onSave: (channel: DiscordChannel, url: string) => Promise<boolean>; onTest: (channel: DiscordChannel) => void; onDisconnect: (channel: DiscordChannel) => void }) {
+function DiscordPanel({ discord, owner, busy, onSave, onSchedule, onTest, onDisconnect }: { discord: DiscordSettings; owner: boolean; busy: boolean; onSave: (channel: DiscordChannel, url: string, daily: boolean, weekly: boolean) => Promise<boolean>; onSchedule: (daily: boolean, weekly: boolean) => void; onTest: (channel: DiscordChannel) => void; onDisconnect: (channel: DiscordChannel) => void }) {
   const [active, setActive] = useState<DiscordChannel>("basic");
   const [webhookUrl, setWebhookUrl] = useState("");
+  const [dailyReports, setDailyReports] = useState(discord.daily_reports);
+  const [weeklyReports, setWeeklyReports] = useState(discord.weekly_reports);
   const category = discordCategories.find((item) => item.id === active)!;
   const connected = discord.channels[active];
 
   return <div className="space-y-5">
     <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#5865f2] via-[#4954d8] to-[#303caa] p-6 text-white shadow-[0_18px_45px_-28px_rgba(88,101,242,.8)] sm:p-8">
       <div className="absolute -right-10 -top-20 h-64 w-64 rounded-full bg-white/15 blur-3xl" />
-      <div className="relative flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
-        <div className="flex items-start gap-4"><DiscordMark large/><div><div className="flex flex-wrap items-center gap-2"><h2 className="text-xl font-bold">Discord notifications</h2><span className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold">{Object.values(discord.channels).filter(Boolean).length} OF 4 CHANNELS CONNECTED</span></div><p className="mt-1 max-w-xl text-sm leading-relaxed text-white/75">Send each kind of Kinyo update to its own Discord channel. Add a webhook for each destination.</p></div></div>
+        <div className="relative flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
+        <div className="flex items-start gap-4"><DiscordMark large/><div><div className="flex flex-wrap items-center gap-2"><h2 className="text-xl font-bold">Discord notifications</h2><span className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold">{Object.values(discord.channels).filter(Boolean).length} OF 5 CHANNELS CONNECTED</span></div><p className="mt-1 max-w-xl text-sm leading-relaxed text-white/75">Send each kind of Kinyo update to its own Discord channel. Add a webhook for each destination.</p></div></div>
         <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-sm"><p className="text-white/65">Credential storage</p><p className="mt-1 font-semibold">Encrypted per store</p></div>
       </div>
       <div className="relative mt-7 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/20 pt-4 text-xs text-white/75"><span>+ Separate Discord destination for each category</span><span>+ Webhook URL never sent back to the browser</span><span>+ Customer contact details are not included</span></div>
@@ -206,15 +219,34 @@ function DiscordPanel({ discord, owner, busy, onSave, onTest, onDisconnect }: { 
           <p className="mt-1 text-xs leading-relaxed text-ink-500">Create a webhook for the Discord channel where <b>{category.title.toLowerCase()}</b> updates should appear, then paste its URL here. It is encrypted before storage.</p>
           <input id={`discord-webhook-${active}`} type="password" autoComplete="new-password" disabled={!owner || busy} value={webhookUrl} onChange={(event) => setWebhookUrl(event.target.value)} placeholder={connected ? "Saved securely - enter a new URL to replace" : "https://discord.com/api/webhooks/ID/TOKEN"} className={`${input} mt-4 font-mono text-xs`} />
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            {owner && <Button type="button" busy={busy} disabled={!webhookUrl.trim()} onClick={async () => { if (await onSave(active, webhookUrl)) setWebhookUrl(""); }}>Save webhook</Button>}
+            {owner && <Button type="button" busy={busy} disabled={!webhookUrl.trim()} onClick={async () => { if (await onSave(active, webhookUrl, dailyReports, weeklyReports)) setWebhookUrl(""); }}>Save webhook</Button>}
             {owner && connected && <><Button type="button" variant="ghost" disabled={busy} onClick={() => onTest(active)}>Send test</Button><Button type="button" variant="ghost" disabled={busy} onClick={() => { setWebhookUrl(""); onDisconnect(active); }}>Disconnect</Button></>}
             <span className="ml-auto text-xs text-ink-400">Private to this store</span>
           </div>
         </div>
 
+        {active === "reports" && <div className="mt-5 rounded-2xl border border-ink-100 p-4 sm:p-5">
+          <div><p className="text-sm font-semibold text-ink-800">Report delivery schedule</p><p className="mt-1 text-xs text-ink-500">Daily reports summarize the previous Nepal calendar day. Weekly reports summarize Monday through Sunday and arrive on Monday.</p></div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${dailyReports ? "border-[#5865f2]/30 bg-[#5865f2]/5" : "border-ink-200"}`}><input type="checkbox" disabled={!owner || !connected || busy} checked={dailyReports} onChange={(event) => setDailyReports(event.target.checked)} className="mt-0.5 accent-[#5865f2]"/><span><span className="block text-sm font-semibold text-ink-800">Daily summary</span><span className="mt-0.5 block text-xs text-ink-500">Orders, value, units, payment mix and top products.</span></span></label>
+            <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${weeklyReports ? "border-[#5865f2]/30 bg-[#5865f2]/5" : "border-ink-200"}`}><input type="checkbox" disabled={!owner || !connected || busy} checked={weeklyReports} onChange={(event) => setWeeklyReports(event.target.checked)} className="mt-0.5 accent-[#5865f2]"/><span><span className="block text-sm font-semibold text-ink-800">Weekly strategy summary</span><span className="mt-0.5 block text-xs text-ink-500">Week totals, change from prior week and leading products.</span></span></label>
+          </div>
+          {owner && connected && <Button type="button" variant="ghost" busy={busy} disabled={dailyReports === discord.daily_reports && weeklyReports === discord.weekly_reports} onClick={() => onSchedule(dailyReports, weeklyReports)} className="mt-4">Save schedule</Button>}
+        </div>}
+
+        {active === "reports" && <div className="mt-5 overflow-hidden rounded-2xl border border-ink-200">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-ink-900 px-4 py-3 text-white"><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-white/55">Sample leadership report</p><p className="mt-0.5 text-sm font-semibold">Previous day · Example Store</p></div><span className="rounded-full bg-emerald-300/15 px-2.5 py-1 text-[10px] font-bold text-emerald-200">+12% ORDER VALUE</span></div>
+          <div className="grid gap-px bg-ink-100 sm:grid-cols-3">
+            <div className="bg-white p-4"><p className="text-xs text-ink-400">Order value</p><p className="mt-1 text-xl font-bold text-ink-900">NPR 42,300</p><p className="mt-1 text-[11px] text-leaf-600">Compared with prior day</p></div>
+            <div className="bg-white p-4"><p className="text-xs text-ink-400">Orders</p><p className="mt-1 text-xl font-bold text-ink-900">24</p><p className="mt-1 text-[11px] text-ink-500">2 cancelled</p></div>
+            <div className="bg-white p-4"><p className="text-xs text-ink-400">Units sold</p><p className="mt-1 text-xl font-bold text-ink-900">81</p><p className="mt-1 text-[11px] text-ink-500">Average order NPR 1,925</p></div>
+          </div>
+          <div className="flex flex-wrap justify-between gap-3 bg-white px-4 py-3 text-xs text-ink-500"><span>Top product: Himalayan Tea · 18 sold</span><span>Payment mix: COD 16 · Khalti 8</span></div>
+        </div>}
+
         <div className="mt-5 flex items-start gap-3 rounded-2xl border border-[#5865f2]/15 bg-[#5865f2]/5 p-4">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#5865f2]/10 text-[#5865f2]"><BellMark/></span>
-          <div><p className="text-sm font-semibold text-ink-800">What this channel receives</p><p className="mt-1 text-xs leading-relaxed text-ink-500">{active === "basic" ? "A notice 30, 7 and 1 day before the subscription ends." : active === "orders" ? "New order number, store name, total and selected payment method." : active === "payments" ? "Confirmed online payment amount and order number." : "Khalti checkout start and payment verification problems."}</p></div>
+          <div><p className="text-sm font-semibold text-ink-800">What this channel receives</p><p className="mt-1 text-xs leading-relaxed text-ink-500">{active === "basic" ? "A notice 30, 7 and 1 day before the subscription ends." : active === "orders" ? "New order number, store name, total and selected payment method." : active === "payments" ? "Confirmed online payment amount and order number." : active === "system_alerts" ? "Khalti checkout start and payment verification problems." : "Daily and optional weekly sales performance reports."}</p></div>
         </div>
       </section>
     </div>
