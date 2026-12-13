@@ -302,7 +302,7 @@ export default function Shell({ children, storeId, path, title }: { children: Re
       {open && <button aria-label="Close menu" onClick={() => setOpen(false)} className="fixed inset-0 z-30 bg-ink-950/40 lg:hidden" />}
       <aside className={`fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col bg-ink-900 shadow-xl transition-transform duration-200 motion-reduce:transition-none lg:relative lg:z-auto lg:h-full lg:w-[256px] lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? "translate-x-0" : "invisible -translate-x-full lg:visible"}`}>
         <div className="relative flex h-16 items-center px-5"><a href={dash("/")}><Logo light /></a></div>
-        <nav onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }} className="relative flex-1 overflow-y-auto px-3 pb-4">
+        <nav onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }} className="no-scrollbar relative flex-1 overflow-y-auto px-3 pb-4">
           {platformView ? (
             <>
               {section("Platform")}
