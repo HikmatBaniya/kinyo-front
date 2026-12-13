@@ -1,4 +1,6 @@
 "use client";
+import { useDebounce } from "@/lib/useDebounce";
+import Pager, { usePager } from "@/components/Pager";
 import { useMemo, useState } from "react";
 import Shell from "@/components/Shell";
 import { Avatar, Badge, Empty, ErrorText, PageHeader, Panel, Pills, SkelRows, StatTiles } from "@/components/ui";
@@ -25,8 +27,9 @@ export default function AdminStores() {
   const [q, setQ] = useState("");
   const count = (s: Filter) => data?.filter((r) => s === "all" || r.status === s).length ?? 0;
 
+  const dq = useDebounce(q);
   const rows = useMemo(() => {
-    const term = q.trim().toLowerCase();
+    const term = dq.trim().toLowerCase();
     const list = (data ?? []).filter((r) => (filter === "all" || r.status === filter) &&
       (!term || [r.name, r.slug, r.owner_name, r.owner_email].some((v) => v?.toLowerCase().includes(term))));
     const key: Record<Sort, (r: AdminStoreRow) => number> = {
@@ -34,7 +37,8 @@ export default function AdminStores() {
       last_order: (r) => (r.last_order_at ? +new Date(r.last_order_at) : 0),
     };
     return [...list].sort((a, b) => key[sort](b) - key[sort](a));
-  }, [data, filter, sort, q]);
+  }, [data, filter, sort, dq]);
+  const pager = usePager(rows, `${filter}|${sort}|${dq}`);
 
   return (
     <Shell path="/admin/stores">
@@ -71,7 +75,7 @@ export default function AdminStores() {
             <th className="pl-4 font-medium">Last order</th><th className="font-medium">Joined</th><th />
           </tr></thead>
           <tbody className="divide-y divide-ink-100">
-            {rows.map((s) => (
+            {pager.slice.map((s) => (
               <tr key={s.id} className="transition-colors hover:bg-ink-50/60">
                 <td className="px-5 py-3.5"><a href={dash(`/admin/stores/${s.id}`)} className="flex items-center gap-3 font-semibold hover:underline"><Avatar name={s.name} size={34} /><span><span className="block">{s.name}</span><span className="text-xs font-normal text-ink-500">{s.slug}</span></span></a></td>
                 <td><span className="block">{s.owner_name ?? "—"}</span><span className="text-xs text-ink-500">{s.owner_email}</span></td>
@@ -88,6 +92,7 @@ export default function AdminStores() {
             ))}
           </tbody>
         </table></div>
+        <Pager {...pager} />
         {!data && !error && <SkelRows rows={5} avatar label="Loading stores" />}
         {data && rows.length === 0 && <Empty icon="store" title={data.length ? "No stores match" : "No stores yet"} text={data.length ? "Try another status or search." : "New stores appear here for approval as sellers register."} />}
       </Panel>

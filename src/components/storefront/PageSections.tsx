@@ -4,7 +4,7 @@
  */
 import Gallery from "@/components/Gallery";
 import VariantPicker from "@/components/VariantPicker";
-import { Product, Store, storefront } from "@/lib/api";
+import { Product, StorefrontCardProduct, Store, storefront } from "@/lib/api";
 import { Design, headingFont, headingWeight } from "@/lib/design";
 import { PageDoc, Section, designFor, menuLinks, storeFor, storeHref } from "@/lib/pages";
 import { Banner, Grid } from "./Homes";
@@ -115,7 +115,7 @@ async function Related({ s, store, p, design, prefix, ctx }: {
     const cols = await storefront<{ id: string; slug: string }[]>("/collections", ctx);
     category = cols?.find((c) => p.collection_ids.includes(c.id))?.slug ?? "";
   }
-  const list = await storefront<Product[]>(`/products?limit=${count + 1}${category ? `&collection=${encodeURIComponent(category)}` : ""}`, ctx);
+  const list = await storefront<StorefrontCardProduct[]>(`/products/cards?limit=${count + 1}${category ? `&collection=${encodeURIComponent(category)}` : ""}`, ctx);
   const items = (list ?? []).filter((x) => x.id !== p.id).slice(0, count);
   if (!items.length) return null;
   return (
@@ -128,7 +128,7 @@ async function Related({ s, store, p, design, prefix, ctx }: {
 
 /* --------------------------------------------------------- category page */
 export function CollectionPageBody({ page, store, title, products, design, prefix }: {
-  page: PageDoc; store: Store; title: string; products: Product[]; design: Design; prefix: string;
+  page: PageDoc; store: Store; title: string; products: StorefrontCardProduct[]; design: Design; prefix: string;
 }) {
   return (
     <>

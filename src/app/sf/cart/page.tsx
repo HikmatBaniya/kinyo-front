@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Placeholder } from "@/components/ui";
-import { formatPrice, mediaUrl } from "@/lib/api";
+import { formatPrice, mediaUrl, optimizedMediaSrcSet } from "@/lib/api";
 import { useCart } from "@/components/storefront/CartProvider";
 import { usePrefix } from "@/components/storefront/StorePrefix";
 import { useBusy } from "@/lib/client";
@@ -34,7 +34,7 @@ export default function CartPage() {
             <li key={l.variant_id} className="flex gap-4 py-5">
               <a href={`${prefix}/products/${l.product_slug}`} className="h-24 w-20 shrink-0 overflow-hidden bg-ink-100" style={{ borderRadius: "var(--r)" }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {l.image ? <img src={mediaUrl(l.image)} alt="" className="h-full w-full object-cover" /> : <Placeholder text={l.product_title} className="!text-xl" />}
+                {l.image ? <img src={mediaUrl(l.image)} srcSet={optimizedMediaSrcSet(l.image)} sizes="48px" alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <Placeholder text={l.product_title} className="!text-xl" />}
               </a>
               <div className="flex flex-1 flex-col justify-between">
                 <div className="flex justify-between gap-3">

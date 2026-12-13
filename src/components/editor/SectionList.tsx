@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PageKind, Section, SectionType } from "@/lib/pages";
 import { Group, SECTIONS } from "./schema";
+import SectionIcon from "./SectionIcon";
 
 type Row = { kind: PageKind; s: Section; index: number; fixed?: boolean };
 type Drag = { kind: PageKind; index: number } | null;
@@ -97,7 +98,7 @@ function Item({ row, selected, onPage, canEdit, nested, nestedHint, dragging, dr
           : <span className="w-[18px]" aria-hidden />}
         <button onClick={() => onPick(s.id)} aria-current={on || undefined}
           className={`flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-1 text-left text-sm ${nested ? "pl-4" : ""}`}>
-          <span aria-hidden className="w-5 text-center">{def?.icon ?? "▫️"}</span>
+          <span className="grid w-5 place-items-center"><SectionIcon type={s.type} className={on ? "text-white" : "text-ink-500"} /></span>
           <span className="min-w-0 flex-1 truncate font-medium">{def?.label ?? s.type}
             {detail(s) && <span className={`ml-1.5 font-normal ${on ? "text-white/60" : "text-ink-400"}`}>{detail(s)}</span>}</span>
           {!s.hidden && s.show_on && <span title={s.show_on === "mobile" ? "Phones only" : "Computers only"} aria-label={s.show_on === "mobile" ? "Phones only" : "Computers only"} className="text-xs">{s.show_on === "mobile" ? "📱" : "🖥"}</span>}
@@ -119,6 +120,8 @@ function Item({ row, selected, onPage, canEdit, nested, nestedHint, dragging, dr
 function AddButton({ group, types, onAdd, cannotAdd }: { group: Group; types: SectionType[]; onAdd: (g: Group, t: SectionType) => void; cannotAdd: (g: Group, t: SectionType) => string | null }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (open) menu.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [open]);
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
@@ -130,18 +133,18 @@ function AddButton({ group, types, onAdd, cannotAdd }: { group: Group; types: Se
     <div ref={box} className="relative mt-1">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open}
         className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm font-semibold text-ink-500 hover:bg-ink-100 hover:text-ink-900">
-        <span className="w-5 text-center" aria-hidden>＋</span>Add section
+        <span className="grid w-5 place-items-center" aria-hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></span>Add section
       </button>
       {open && (
-        <div role="menu" className="absolute left-0 right-0 top-full z-20 mt-1 rounded-xl border border-ink-200 bg-white p-1.5 shadow-xl">
+        <div ref={menu} role="menu" className="absolute left-0 right-0 top-full z-20 mt-1 rounded-xl border border-ink-200 bg-white p-1.5 shadow-xl">
           {types.map((t) => {
             const why = cannotAdd(group, t);
             const def = SECTIONS[t];
             return (
               <button key={t} role="menuitem" disabled={!!why} onClick={() => { onAdd(group, t); setOpen(false); }}
-                className="flex w-full items-start gap-2.5 rounded-lg p-2 text-left hover:bg-ink-50 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent">
-                <span aria-hidden className="mt-0.5">{def.icon}</span>
-                <span className="min-w-0"><span className="block text-sm font-semibold">{def.label}</span>
+                className="group/item flex w-full items-start gap-3 rounded-lg p-2 text-left hover:bg-ink-50 focus-visible:bg-ink-50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-ink-100 text-ink-700 group-hover/item:bg-white"><SectionIcon type={t} size={17} /></span>
+                <span className="min-w-0 pt-0.5"><span className="block text-sm font-semibold text-ink-900">{def.label}</span>
                   <span className="block text-xs leading-snug text-ink-500">{why ?? def.about}</span></span>
               </button>
             );

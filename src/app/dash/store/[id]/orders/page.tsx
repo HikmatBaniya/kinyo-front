@@ -1,4 +1,5 @@
 "use client";
+import { useDebounce } from "@/lib/useDebounce";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useStoreId } from "@/components/StoreShell";
@@ -112,11 +113,10 @@ export default function Orders() {
     setSelected(new Set());
   }, []);
 
+  const debounced = useDebounce(search);
   useEffect(() => {
-    if (!ready || search === q.q) return;
-    const t = setTimeout(() => setQ({ q: search }), 300);
-    return () => clearTimeout(t);
-  }, [search, q.q, setQ, ready]);
+    if (ready && debounced !== q.q) setQ({ q: debounced });
+  }, [debounced, q.q, setQ, ready]);
 
   useEffect(() => { if (ready) writeQ(q); }, [q, ready]);
 

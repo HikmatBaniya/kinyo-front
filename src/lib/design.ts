@@ -71,17 +71,17 @@ export const OPTIONS = {
 } as const;
 
 /* ------------------------------------------------------------------- fonts */
-/** CSS font stacks. The variables come from next/font (root layout and lib/fonts.ts). */
+/** Local font stacks keep builds independent of Google Fonts availability. */
 export const FONT_STACK: Record<Font, string> = {
-  display: "var(--font-head), var(--font-body), sans-serif",
-  sans: "var(--font-body), system-ui, sans-serif",
-  serif: "var(--font-serif), Georgia, serif",
-  elegant: "var(--font-elegant), Georgia, serif",
-  classic: "var(--font-classic), Georgia, serif",
-  grotesk: "var(--font-grotesk), system-ui, sans-serif",
-  rounded: "var(--font-rounded), system-ui, sans-serif",
-  condensed: "var(--font-condensed), Impact, sans-serif",
-  mono: "var(--font-mono-face), ui-monospace, monospace",
+  display: "'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif",
+  sans: "'Segoe UI', Arial, system-ui, sans-serif",
+  serif: "Georgia, 'Times New Roman', serif",
+  elegant: "'Palatino Linotype', 'Book Antiqua', Georgia, serif",
+  classic: "Georgia, 'Times New Roman', serif",
+  grotesk: "'Segoe UI', Arial, system-ui, sans-serif",
+  rounded: "'Trebuchet MS', 'Segoe UI', sans-serif",
+  condensed: "'Arial Narrow', Impact, sans-serif",
+  mono: "'Cascadia Code', Consolas, ui-monospace, monospace",
 };
 export const FONT_LABEL: Record<Font, string> = {
   display: "Bricolage", sans: "Hanken", serif: "Fraunces", elegant: "Cormorant", classic: "Playfair",

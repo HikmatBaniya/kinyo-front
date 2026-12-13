@@ -1,10 +1,10 @@
 import { Placeholder } from "@/components/ui";
-import { Product, formatPrice, mediaUrl } from "@/lib/api";
+import { StorefrontCardProduct, formatPrice, mediaUrl, optimizedMediaSrcSet } from "@/lib/api";
 import { Design, IMAGE, headingFont } from "@/lib/design";
 import QuickAdd from "./QuickAdd";
 import { HeartButton } from "./Wishlist";
 
-export function summary(p: Product) {
+export function summary(p: StorefrontCardProduct) {
   const prices = p.variants.map((v) => Number(v.price));
   return {
     from: prices.length > 1,
@@ -13,7 +13,7 @@ export function summary(p: Product) {
   };
 }
 
-type CardProps = { p: Product; design: Design; currency: string; prefix?: string };
+type CardProps = { p: StorefrontCardProduct; design: Design; currency: string; prefix?: string; priority?: boolean };
 
 /** The heart floats over the photo's top-right corner; it is a sibling of the card link, never inside it. */
 export default function ProductCard(props: CardProps) {
@@ -26,7 +26,7 @@ export default function ProductCard(props: CardProps) {
   );
 }
 
-function CardBody({ p, design, currency, prefix = "" }: CardProps) {
+function CardBody({ p, design, currency, prefix = "", priority = false }: CardProps) {
   const s = summary(p);
   const variant = design.sections.card;
   const font = headingFont();
@@ -35,7 +35,7 @@ function CardBody({ p, design, currency, prefix = "" }: CardProps) {
   const price = `${s.from ? "From " : ""}${formatPrice(s.min, currency)}`;
   const img = p.images[0] ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={mediaUrl(p.images[0])} alt={p.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+    <img src={mediaUrl(p.images[0])} srcSet={optimizedMediaSrcSet(p.images[0])} sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw" alt={p.title} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
   ) : <Placeholder text={p.title} />;
 
   if (variant === "editorial")

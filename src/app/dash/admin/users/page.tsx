@@ -1,9 +1,12 @@
 "use client";
+import { useDebounce } from "@/lib/useDebounce";
+import Pager, { usePager } from "@/components/Pager";
 import { useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import { Avatar, Badge, Button, Empty, ErrorText, PageHeader, Panel, Pills, SkelRows } from "@/components/ui";
 import { call, useLoad } from "@/lib/client";
 import { dash } from "@/lib/routes";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type U = {
   id: string; email: string; full_name: string; is_active: boolean; is_platform_admin: boolean; created_at: string;
@@ -12,19 +15,22 @@ type U = {
 type Filter = "all" | "admins" | "inactive" | "no_store";
 
 export default function UsersPage() {
+  const { ask: askConfirm, dialog: confirmDialog } = useConfirm();
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
-  useEffect(() => { const t = setTimeout(() => setTerm(q.trim()), 300); return () => clearTimeout(t); }, [q]);
+  const debouncedQ = useDebounce(q);
+  useEffect(() => setTerm(debouncedQ.trim()), [debouncedQ]);
   const { data, error, reload } = useLoad(() => call<U[]>(`/admin/users${term ? `?q=${encodeURIComponent(term)}` : ""}`), [term]);
 
   const rows = (data ?? []).filter((u) => filter === "all" || (filter === "admins" && u.is_platform_admin)
     || (filter === "inactive" && !u.is_active) || (filter === "no_store" && u.stores.length === 0));
+  const pager = usePager(rows, `${filter}|${term}`);
 
   const change = async (u: U, body: Partial<Pick<U, "is_active" | "is_platform_admin">>, ask: string) => {
-    if (!confirm(ask)) return;
+    if (!(await askConfirm({ title: "Are you sure?", message: ask, confirmLabel: "Yes, continue" }))) return;
     setBusy(u.id); setErr("");
     try { await call(`/admin/users/${u.id}`, { method: "PATCH", body }); reload(); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(null); }
@@ -32,6 +38,7 @@ export default function UsersPage() {
 
   return (
     <Shell path="/admin/users">
+      {confirmDialog}
       <PageHeader title="Users" sub="Everyone with a Kinyo account, and the stores they work in." />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Pills label="Show" value={filter} onChange={setFilter} options={[
@@ -48,7 +55,7 @@ export default function UsersPage() {
             <th className="font-medium">Joined</th><th className="font-medium">Status</th><th />
           </tr></thead>
           <tbody className="divide-y divide-ink-100">
-            {rows.map((u) => (
+            {pager.slice.map((u) => (
               <tr key={u.id} className={u.is_active ? "" : "bg-ink-50/60 text-ink-500"}>
                 <td className="px-5 py-3"><span className="flex items-center gap-3"><Avatar name={u.full_name} size={34} />
                   <span><span className="block font-semibold">{u.full_name}{u.is_me && <span className="font-normal text-ink-500"> (you)</span>}</span><span className="text-xs text-ink-500">{u.email}</span></span></span></td>
@@ -70,6 +77,7 @@ export default function UsersPage() {
             ))}
           </tbody>
         </table></div>
+        <Pager {...pager} />
         {!data && !error && <SkelRows rows={6} label="Loading users" />}
         {data && rows.length === 0 && <Empty icon="users" title="No users match" />}
       </Panel>

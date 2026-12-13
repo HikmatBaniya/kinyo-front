@@ -15,6 +15,7 @@ import { call, getToken, setNext, uploadImage, useLoad } from "@/lib/client";
 import { Design, FONT_LABEL, OPTIONS, Tokens, resolveDesign } from "@/lib/design";
 import { BLOCKS, Block, PageDoc, PageKind, PageStyles, Section, SectionType, isCustom, videoEmbed } from "@/lib/pages";
 import { dash, storefrontUrl } from "@/lib/routes";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type PageState = { kind: PageKind; draft: PageDoc; published: PageDoc; version: number; published_at: string | null; customized: boolean; can_edit: boolean };
 type Status = "idle" | "pending" | "saving" | "error" | "conflict";
@@ -41,6 +42,7 @@ const MAX_PAGES = 20;
 const LinkOptions = createContext<{ value: string; label: string }[]>([]);
 
 export default function SiteEditor() {
+  const { ask: askConfirm, dialog: confirmDialog } = useConfirm();
   const { id } = useParams<{ id: string }>();
   const stores = useLoad(() => call<MyStore[]>("/stores/mine"), []);
   const store = stores.data?.find((s) => s.id === id) ?? null;
@@ -317,9 +319,9 @@ export default function SiteEditor() {
   }, []);
 
   /** Throw away unpublished changes: both drafts go back to what customers see. Undo brings them back. */
-  const discard = () => {
+  const discard = async () => {
     const cur = pagesRef.current; if (!cur) return;
-    if (!window.confirm("Discard all changes since your last publish? You can still undo this.")) return;
+    if (!(await askConfirm({ title: "Discard unpublished changes?", message: "All changes since your last publish will be thrown away. You can still undo this.", confirmLabel: "Discard", danger: true }))) return;
     record();
     applySnap(Object.fromEntries(Object.entries(cur).map(([k, v]) => [k, v.published])));
     setNotice("Changes discarded. Your draft matches the live store again.");
@@ -435,7 +437,7 @@ export default function SiteEditor() {
   const deletePage = async () => {
     if (!isCustom(body)) return;
     const name = pages?.[body]?.draft.title || body.slice(2);
-    if (!window.confirm(`Delete the page "${name}"? Customers won't find it any more, and this can't be undone. Menu links to it will stop working.`)) return;
+    if (!(await askConfirm({ title: `Delete the page "${name}"?`, message: "Customers won't find it any more and menu links to it will stop working. This can't be undone.", confirmLabel: "Delete page", danger: true }))) return;
     try {
       window.clearTimeout(timers.current[body]); timers.current[body] = undefined;
       await inflight.current[body];
@@ -460,6 +462,7 @@ export default function SiteEditor() {
   return (
     <LinkOptions.Provider value={links}>
     <div className="flex h-dvh flex-col bg-ink-100 text-ink-900">
+      {confirmDialog}
       {/* ---------- top bar ---------- */}
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-ink-200 bg-white px-3">
         <a href={dash(`/store/${id}/brand`)} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-semibold text-ink-600 hover:bg-ink-100 hover:text-ink-900" title="Back to the dashboard">
@@ -769,27 +772,31 @@ function BlocksEditor({ s, store, design, storeId, disabled, onChange }: {
 
   // A gallery is a grid of photos: add many at once, drag to reorder, click one for its caption and link.
   if (spec.type === "image") {
-    const photos = blocks.map((b) => { const st = (b.settings ?? {}) as Record<string, string | null | undefined>; return { id: b.id, url: st.image_url ?? null, caption: st.caption ?? null }; });
-    const patch = (id: string, change: Record<string, string | null>) => setBlocks((x) => x.map((y) => (y.id === id ? { ...y, settings: { ...(y.settings ?? {}), ...change } } as Block : y)));
+    // Photos without an image (left by older editors or seed data) never show on the storefront, so they are hidden here and dropped on the next change.
+    const hasUrl = (b: Block) => !!(b.settings as Record<string, unknown> | undefined)?.image_url;
+    const real = blocks.filter(hasUrl);
+    const setPhotos = (change: (b: Block[]) => Block[]) => setBlocks((x) => change(x.filter(hasUrl)));
+    const photos = real.map((b) => { const st = (b.settings ?? {}) as Record<string, string | null | undefined>; return { id: b.id, url: st.image_url ?? null, caption: st.caption ?? null }; });
+    const patch = (id: string, change: Record<string, string | null>) => setPhotos((x) => x.map((y) => (y.id === id ? { ...y, settings: { ...(y.settings ?? {}), ...change } } as Block : y)));
     return (
       <fieldset disabled={disabled} className="border-t border-ink-100 p-5 disabled:opacity-60">
-        <p className="mb-3 flex items-baseline justify-between text-sm font-bold">Photos<span className="text-xs font-normal text-ink-400">{blocks.length}/{spec.max}</span></p>
+        <p className="mb-3 flex items-baseline justify-between text-sm font-bold">Photos<span className="text-xs font-normal text-ink-400">{real.length}/{spec.max}</span></p>
         <PhotoGrid photos={photos} max={spec.max} storeId={storeId} disabled={disabled} selected={photo} onSelect={setPhoto}
-          onAdd={(urls) => setBlocks((x) => {
+          onAdd={(urls) => setPhotos((x) => {
             const used = new Set(x.map((b) => b.id));
             const add = urls.slice(0, Math.max(spec.max - x.length, 0)).map((url) => { const id = newBlockId(used); used.add(id); return { id, type: "image", settings: { image_url: url } } as Block; });
             return [...x, ...add];
           })}
-          onMove={(from, to) => setBlocks((x) => { const n = [...x]; const [m] = n.splice(from, 1); n.splice(to, 0, m); return n; })}
-          onRemove={(id) => setBlocks((x) => x.filter((y) => y.id !== id))}
+          onMove={(from, to) => setPhotos((x) => { const n = [...x]; const [m] = n.splice(from, 1); n.splice(to, 0, m); return n; })}
+          onRemove={(id) => setPhotos((x) => x.filter((y) => y.id !== id))}
           onReplace={(id, url) => patch(id, { image_url: url })}
           detail={(id) => {
-            const st = (blocks.find((b) => b.id === id)?.settings ?? {}) as Record<string, string | null | undefined>;
+            const st = (real.find((b) => b.id === id)?.settings ?? {}) as Record<string, string | null | undefined>;
             return BLOCK_DEFS.image.fields.filter((f) => f.key !== "image_url").map((f) => (
               <FieldInput key={`${id}-${f.key}`} f={f} value={st[f.key] ?? null} store={store} design={design} storeId={storeId} onChange={(v) => patch(id, { [f.key]: v === "" ? null : v })} />
             ));
           }} />
-        {blocks.length === 0 && <p className="mt-2 text-xs text-ink-400">The gallery isn&apos;t shown until it has a photo.</p>}
+        {real.length === 0 && <p className="mt-2 text-xs text-ink-400">The gallery isn&apos;t shown until it has a photo.</p>}
       </fieldset>
     );
   }

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Product } from "@/lib/api";
+import { StorefrontCardProduct } from "@/lib/api";
 import { Design, headingFont } from "@/lib/design";
 import { Skel } from "@/components/ui";
 import ProductCard from "./Cards";
@@ -11,7 +11,7 @@ const GRID = "grid grid-cols-2 gap-x-5 gap-y-9 md:grid-cols-3 lg:grid-cols-4";
 
 export default function WishlistView({ design, currency, prefix }: { design: Design; currency: string; prefix: string }) {
   const { slugs, ready, remove } = useWishlist();
-  const [products, setProducts] = useState<Product[] | null>(null);
+  const [products, setProducts] = useState<StorefrontCardProduct[] | null>(null);
   const [gone, setGone] = useState(0);
   const [failed, setFailed] = useState(false);
   const key = slugs.join(",");
@@ -20,7 +20,7 @@ export default function WishlistView({ design, currency, prefix }: { design: Des
     if (!ready) return;
     if (!key) { setProducts([]); return; }
     let live = true;
-    sf<Product[]>(`/products?limit=60&slugs=${encodeURIComponent(key)}`).then((r) => {
+    sf<StorefrontCardProduct[]>(`/products/cards?limit=60&slugs=${encodeURIComponent(key)}`).then((r) => {
       if (!live) return;
       if (!r.ok) { setFailed(true); setProducts((p) => p ?? []); return; }
       setFailed(false);

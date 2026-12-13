@@ -4,7 +4,7 @@ import Shell from "@/components/Shell";
 import { Button, ErrorText, PageHeader, Panel, Skel } from "@/components/ui";
 import { call, useLoad } from "@/lib/client";
 
-type S = { signups_open: boolean; auto_approve_stores: boolean; reserved_slugs: string[]; announcement: string; announcement_tone: "info" | "warning" };
+type S = { signups_open: boolean; auto_approve_stores: boolean; reserved_slugs: string[]; announcement: string; announcement_tone: "info" | "warning"; payments_enabled: boolean; khalti_enabled: boolean; esewa_enabled: boolean };
 
 function Toggle({ label, hint, on, set }: { label: string; hint: string; on: boolean; set: (v: boolean) => void }) {
   return (
@@ -52,6 +52,14 @@ export default function PlatformSettingsPage() {
               <textarea id="slugs" rows={3} value={slugs} onChange={(e) => { setSlugs(e.target.value); setSaved(""); }} placeholder="help, support, blog"
                 className="w-full rounded-xl border border-ink-200 px-3 py-2 font-mono text-sm outline-none focus:border-ink-400" />
             </div>
+          </Panel>
+
+          <Panel className="divide-y divide-ink-100 overflow-hidden">
+            <h2 className="bg-ink-50/60 px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-ink-500">Subscription payments</h2>
+            <Toggle label="Allow online subscription payments" hint="Master switch for tenant plan checkout. Turning it off blocks new checkouts; payments already in progress still receive provider verification." on={f.payments_enabled} set={(v) => set("payments_enabled", v)} />
+            <Toggle label="Accept Khalti payments" hint="Requires the Khalti sandbox or production secret key to be configured on the backend." on={f.khalti_enabled} set={(v) => set("khalti_enabled", v)} />
+            <Toggle label="Accept eSewa payments" hint="Requires the eSewa product code and secret key to be configured on the backend." on={f.esewa_enabled} set={(v) => set("esewa_enabled", v)} />
+            <p className="px-5 py-3 text-xs text-ink-500">Provider secrets are stored in backend environment configuration and are never shown here. All three switches must be enabled as appropriate before a provider appears to tenants.</p>
           </Panel>
 
           <Panel className="divide-y divide-ink-100 overflow-hidden">

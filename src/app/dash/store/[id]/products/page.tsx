@@ -1,4 +1,5 @@
 "use client";
+import { useDebounce } from "@/lib/useDebounce";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStoreId } from "@/components/StoreShell";
 import { Button, Empty, ErrorText, Ico, PageHeader, Panel, Placeholder, Skel, Spinner, icons } from "@/components/ui";
@@ -128,11 +129,10 @@ export default function Products() {
   }, []);
 
   // Debounced search box.
+  const debounced = useDebounce(search);
   useEffect(() => {
-    if (!ready || search === q.q) return;
-    const t = setTimeout(() => setQ({ q: search }), 300);
-    return () => clearTimeout(t);
-  }, [search, q.q, setQ, ready]);
+    if (ready && debounced !== q.q) setQ({ q: debounced });
+  }, [debounced, q.q, setQ, ready]);
 
   const load = useCallback(async (query: Q) => {
     const n = ++req.current;

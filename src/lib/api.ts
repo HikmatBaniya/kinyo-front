@@ -13,6 +13,10 @@ export type Product = {
   featured: boolean; status: ProductStatus; images: string[]; variants: Variant[]; collection_ids: string[];
   created_at: string; updated_at: string | null;
 };
+export type StorefrontCardProduct = {
+  id: string; title: string; slug: string; images: string[];
+  variants: Pick<Variant, "id" | "price" | "on_hand" | "reserved" | "track_inventory">[];
+};
 export type ProductPage = { items: Product[]; total: number; counts: Record<ProductStatus | "all", number>; brands: string[]; tags: string[] };
 export type Collection = { id: string; title: string; slug: string; products?: number; published?: number };
 import type { DesignOverrides, TemplateId } from "./design";
@@ -24,13 +28,14 @@ export type HeaderDisplay = "both" | "logo" | "name";
 export type Theme = { design?: DesignOverrides; header?: HeaderDisplay; filters?: Partial<FilterSettings>; template?: Template; primary?: string; tagline?: string; banner_url?: string | null; banner_title?: string; banner_subtitle?: string; banner_cta?: string; banner_layout?: BannerLayout; banner_height?: BannerHeight; banner_align?: "left" | "center"; banner_shade?: "dark" | "light" | "none" };
 export type BannerLayout = "card" | "full" | "split" | "below";
 export type BannerHeight = "short" | "medium" | "tall";
-export type Store = { id: string; name: string; slug: string; status: "pending" | "active" | "suspended"; currency: string; theme: Theme; logo_url: string | null; shipping_fee: string; free_shipping_over: string | null };
+export type PaymentMode = "cod" | "khalti" | "both";
+export type Store = { id: string; name: string; slug: string; status: "pending" | "active" | "suspended"; currency: string; theme: Theme; logo_url: string | null; shipping_fee: string; free_shipping_over: string | null; payment_mode?: PaymentMode; khalti_enabled?: boolean; khalti_public_key?: string | null };
 export type MyStore = Store & { role: "owner" | "manager" | "staff" };
 export type CartLine = { variant_id: string; product_title: string; product_slug: string; variant_title: string; image: string | null; unit_price: string; quantity: number; line_total: string; available: number | null; ok: boolean };
 export type Cart = { token: string; lines: CartLine[]; subtotal: string; shipping: string; total: string; free_shipping_over: string | null; count: number };
 export type OrderStatus = "pending" | "confirmed" | "out_for_delivery" | "delivered" | "cancelled";
 export type OrderItem = { product_title: string; variant_title: string; sku: string; image: string | null; unit_price: string; quantity: number; line_total: string };
-export type Order = { id: string; number: number; status: OrderStatus; payment_status: "unpaid" | "paid"; customer_name: string; phone: string; email: string | null; address: string; city: string; notes: string; subtotal: string; shipping: string; total: string; created_at: string; items: OrderItem[] };
+export type Order = { id: string; number: number; status: OrderStatus; payment_status: "unpaid" | "paid"; payment_method?: "cod" | "khalti"; payment_checkout_url?: string | null; customer_name: string; phone: string; email: string | null; address: string; city: string; notes: string; subtotal: string; shipping: string; total: string; created_at: string; items: OrderItem[] };
 export type OrderPage = { items: Order[]; total: number; counts: Record<OrderStatus | "all" | "open", number>; to_collect: string; delivered_value: string; cities: string[] };
 export type Overview = { pending_orders: number; open_orders: number; revenue: string; published: number; drafts: number; low_stock: number };
 export type Role = "owner" | "manager" | "staff";
@@ -58,7 +63,10 @@ export function formatPrice(amount: string | number, currency = "NPR") {
 export async function storefront<T>(path: string, ctx: { host: string; slug: string | null; draft?: string | null }): Promise<T | null> {
   const headers: Record<string, string> = ctx.slug ? { "X-Store-Slug": ctx.slug } : { "X-Store-Host": ctx.host };
   if (ctx.draft) headers["X-Page-Draft"] = ctx.draft;
-  const r = await fetch(`${SERVER_API}/v1/public${path}`, { headers, cache: "no-store" });
+  // Cache public storefront reads briefly at the Next.js edge/server, with tenant identity in the
+  // request headers. Preview requests stay uncached so draft changes appear immediately.
+  const options = ctx.draft ? { headers, cache: "no-store" as const } : { headers, next: { revalidate: 30 } };
+  const r = await fetch(`${SERVER_API}/v1/public${path}`, options);
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`API ${r.status}`);
   return r.json();
@@ -66,6 +74,24 @@ export async function storefront<T>(path: string, ctx: { host: string; slug: str
 
 /** Uploaded photos are stored as `/media/...` on the API; external links pass through. */
 export const mediaUrl = (src: string) => (src.startsWith("/media/") ? `${BROWSER_API}${src}` : src);
+
+/** Use Next's image optimizer for our API/Supabase media; untrusted external URLs stay direct. */
+export function optimizedMediaSrcSet(src: string): string | undefined {
+  const absolute = mediaUrl(src);
+  try {
+    const url = new URL(absolute);
+    const apiHosts = [SERVER_API, BROWSER_API].flatMap((base) => {
+      try { return [new URL(base).host]; } catch { return []; }
+    });
+    const trusted = apiHosts.includes(url.host) || (url.protocol === "https:" && url.hostname.endsWith(".supabase.co"));
+    if (!trusted) return undefined;
+    return [256, 384, 640, 828, 1080, 1200, 1920]
+      .map((width) => `/_next/image?url=${encodeURIComponent(absolute)}&w=${width}&q=75 ${width}w`)
+      .join(", ");
+  } catch {
+    return undefined;
+  }
+}
 
 export type AnalyticsPoint = { date: string; orders: number; sales: number; visitors: number };
 export type AnalyticsTotals = { sales: number; orders: number; visitors: number; avg_order: number; conversion: number | null };

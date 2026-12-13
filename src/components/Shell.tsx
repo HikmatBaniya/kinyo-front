@@ -1,4 +1,5 @@
 "use client";
+import { useDebounce } from "@/lib/useDebounce";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Logo from "./Logo";
 import UserAvatar from "./UserAvatar";
@@ -28,6 +29,7 @@ const I = {
   plus: "M12 5v14M5 12h14",
   grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   card: "M3 6h18v12H3zM3 10h18M7 15h4",
+  integrations: "M8 7h8M8 17h8M7 4v6M17 14v6M7 10a3 3 0 100 6 3 3 0 000-6zM17 8a3 3 0 100-6 3 3 0 000 6z",
 };
 const Icon = ({ d, s = 18 }: { d: string; s?: number }) => (
   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
@@ -113,8 +115,9 @@ function Search({ storeId }: { storeId: string }) {
       .then(([orders, products]) => setSrc({ orders, products }));
   }
 
+  const dq = useDebounce(q, 200);
   const hits = useMemo<Hit[]>(() => {
-    const t = q.trim().toLowerCase().replace(/^#/, "");
+    const t = dq.trim().toLowerCase().replace(/^#/, "");
     if (!t || !src) return [];
     const out: Hit[] = [];
     src.products.filter((p) => p.status !== "archived" && (p.title.toLowerCase().includes(t) || p.variants.some((v) => v.sku.toLowerCase().includes(t)))).slice(0, 4)
@@ -128,7 +131,7 @@ function Search({ storeId }: { storeId: string }) {
       out.push({ kind: "Customer", title: o.customer_name, sub: `${o.phone} · ${o.city}`, href: `${base}/customers?q=${encodeURIComponent(o.phone)}` });
     });
     return out;
-  }, [q, src, base]);
+  }, [dq, src, base]);
 
   return (
     <div ref={ref} className="relative w-full max-w-md">
@@ -268,7 +271,7 @@ export default function Shell({ children, storeId, path, title }: { children: Re
   );
   const section = (t: string) => <p className="px-3 pb-2 pt-6 text-[11px] font-bold uppercase tracking-[0.14em] text-ink-500">{t}</p>;
   const is = (seg: string) => inStore && here.endsWith(seg);
-  const pageName = title ?? (is("/orders") ? "Orders" : is("/analytics") ? "Analytics" : is("/products") ? "Products" : is("/categories") ? "Categories" : is("/customers") ? "Customers" : is("/team") ? "Team" : is("/brand") ? "Brand and theme" : is("/settings") ? "Settings" : is("/billing") ? "Billing" : storeId ? "Home" : here === "/admin" ? "Platform overview" : here === "/admin/stores" ? "Platform stores" : here === "/admin/plans" ? "Plans" : here === "/admin/users" ? "Users" : here === "/admin/activity" ? "Activity" : here === "/admin/settings" ? "Platform settings" : here === "/profile" ? "Profile" : "All stores");
+  const pageName = title ?? (is("/orders") ? "Orders" : is("/analytics") ? "Analytics" : is("/products") ? "Products" : is("/categories") ? "Categories" : is("/customers") ? "Customers" : is("/team") ? "Team" : is("/brand") ? "Brand and theme" : is("/integrations") ? "Integrations" : is("/settings") ? "Settings" : is("/billing") ? "Billing" : storeId ? "Home" : here === "/admin" ? "Platform overview" : here === "/admin/stores" ? "Platform stores" : here === "/admin/plans" ? "Plans" : here === "/admin/payments" ? "Payments" : here === "/admin/users" ? "Users" : here === "/admin/activity" ? "Activity" : here === "/admin/settings" ? "Platform settings" : here === "/profile" ? "Profile" : "All stores");
 
   // First visit with no store yet: a menu with nothing in it only distracts, so show a slim top bar
   // and give the onboarding the full width. The sidebar appears once the first store exists.
@@ -299,7 +302,7 @@ export default function Shell({ children, storeId, path, title }: { children: Re
       {open && <button aria-label="Close menu" onClick={() => setOpen(false)} className="fixed inset-0 z-30 bg-ink-950/40 lg:hidden" />}
       <aside className={`fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col bg-ink-900 shadow-xl transition-transform duration-200 motion-reduce:transition-none lg:relative lg:z-auto lg:h-full lg:w-[256px] lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? "translate-x-0" : "invisible -translate-x-full lg:visible"}`}>
         <div className="relative flex h-16 items-center px-5"><a href={dash("/")}><Logo light /></a></div>
-        <nav onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }} className="relative flex-1 overflow-y-auto px-3 pb-4">
+        <nav onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }} className="dashboard-scrollbar relative flex-1 overflow-y-auto px-3 pb-4">
           {platformView ? (
             <>
               {section("Platform")}
@@ -307,6 +310,7 @@ export default function Shell({ children, storeId, path, title }: { children: Re
                 <Item href={dash("/admin")} label="Overview" icon="chart" active={here === "/admin"} />
                 <Item href={dash("/admin/stores")} label="Stores" icon="stores" active={here === "/admin/stores"} badge={pendingStores} />
                 <Item href={dash("/admin/plans")} label="Plans" icon="grid" active={here === "/admin/plans"} />
+                <Item href={dash("/admin/payments")} label="Payments" icon="orders" active={here === "/admin/payments"} />
                 <Item href={dash("/admin/users")} label="Users" icon="team" active={here === "/admin/users"} />
                 <Item href={dash("/admin/activity")} label="Activity" icon="orders" active={here === "/admin/activity"} />
                 <Item href={dash("/admin/settings")} label="Settings" icon="gear" active={here === "/admin/settings"} />
@@ -330,8 +334,9 @@ export default function Shell({ children, storeId, path, title }: { children: Re
               <div className="space-y-0.5">
                 <Item href={`${base}/team`} label="Team" icon="team" active={is("/team")} />
                 <Item href={`${base}/brand`} label="Brand and theme" icon="brush" active={is("/brand")} />
-                <Item href={`${base}/billing`} label="Billing" icon="card" active={is("/billing")} />
+                <Item href={`${base}/integrations`} label="Integrations" icon="integrations" active={is("/integrations")} />
                 <Item href={`${base}/settings`} label="Settings" icon="gear" active={is("/settings")} />
+                <Item href={`${base}/billing`} label="Billing" icon="card" active={is("/billing")} />
               </div>
             </>
           ) : (

@@ -8,6 +8,7 @@ import { Collection, MyStore } from "@/lib/api";
 import { call, useLoad } from "@/lib/client";
 import { locked, useStorePlan } from "@/lib/plans";
 import { dash, storefrontUrl } from "@/lib/routes";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const input = "h-10 w-full rounded-xl border border-ink-200 bg-white px-3 text-sm outline-none focus:border-ink-900 focus:ring-4 focus:ring-marigold-500/25";
 
@@ -17,6 +18,7 @@ function CategoryRow({ c, storeId, slug, canEdit, onChanged, toast }: {
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(c.title);
   const [busy, setBusy] = useState(false);
+  const { ask: askConfirm, dialog: confirmDialog } = useConfirm();
   const n = c.products ?? 0, pub = c.published ?? 0;
 
   const rename = async (e: React.FormEvent) => {
@@ -27,7 +29,7 @@ function CategoryRow({ c, storeId, slug, canEdit, onChanged, toast }: {
     catch (x) { toast((x as Error).message, "err"); } finally { setBusy(false); }
   };
   const remove = async () => {
-    if (!confirm(n ? `Delete "${c.title}"? Its ${n} product${n === 1 ? "" : "s"} stay in your store, just without this category.` : `Delete "${c.title}"?`)) return;
+    if (!(await askConfirm({ title: `Delete "${c.title}"?`, message: n ? `Its ${n} product${n === 1 ? "" : "s"} stay in your store, just without this category.` : undefined, confirmLabel: "Delete", danger: true }))) return;
     setBusy(true);
     try { await call(`/store/collections/${c.id}`, { method: "DELETE", storeId }); toast(`"${c.title}" deleted`); onChanged(); }
     catch (x) { toast((x as Error).message, "err"); setBusy(false); }
@@ -35,6 +37,7 @@ function CategoryRow({ c, storeId, slug, canEdit, onChanged, toast }: {
 
   return (
     <li className="flex flex-wrap items-center gap-3 px-5 py-3.5">
+      {confirmDialog}
       {editing ? (
         <form onSubmit={rename} className="flex min-w-0 flex-1 gap-2">
           <input autoFocus value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Escape" && (setTitle(c.title), setEditing(false))} aria-label="Category name" className={input} />

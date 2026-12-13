@@ -1,7 +1,8 @@
 "use client";
+import Pager, { usePager } from "@/components/Pager";
 import { useEffect, useState } from "react";
 import Shell from "@/components/Shell";
-import { Button, Empty, ErrorText, PageHeader, Panel, Pills, SkelRows } from "@/components/ui";
+import { Empty, ErrorText, PageHeader, Panel, Pills, SkelRows } from "@/components/ui";
 import { call } from "@/lib/client";
 import { dash } from "@/lib/routes";
 import { Activity, detail, verb, when } from "@/lib/activity";
@@ -15,6 +16,7 @@ export default function ActivityPage() {
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const pager = usePager(rows ?? [], kind);
 
   const load = async (append: boolean) => {
     setBusy(true); setError("");
@@ -42,7 +44,7 @@ export default function ActivityPage() {
       <Panel className="overflow-hidden">
         {!rows ? <SkelRows rows={6} label="Loading activity" /> : rows.length === 0 ? <Empty icon="receipt" title="Nothing yet" text="Approvals, plan changes and other admin actions show up here." /> : (
           <ol className="divide-y divide-ink-100">
-            {rows.map((a) => (
+            {pager.slice.map((a) => (
               <li key={a.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-5 py-3.5 text-sm">
                 <span className="w-40 shrink-0 text-xs text-ink-500">{when(a.created_at)}</span>
                 <span className="min-w-0 flex-1">
@@ -53,8 +55,8 @@ export default function ActivityPage() {
             ))}
           </ol>
         )}
+        <Pager {...pager} hasMore={more} busy={busy} onMore={() => load(true)} />
       </Panel>
-      {more && <div className="mt-4 text-center"><Button variant="ghost" busy={busy} onClick={() => load(true)}>Show older</Button></div>}
     </Shell>
   );
 }

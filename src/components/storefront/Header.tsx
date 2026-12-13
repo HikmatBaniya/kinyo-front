@@ -1,5 +1,5 @@
 "use client";
-import { Store, mediaUrl } from "@/lib/api";
+import { Store, mediaUrl, optimizedMediaSrcSet } from "@/lib/api";
 import { Design, headingFont, headingWeight } from "@/lib/design";
 import { useCart } from "./CartProvider";
 import Search from "./Search";
@@ -20,7 +20,7 @@ function Brand({ store, design, onBrand }: { store: Store; design: Design; onBra
     <a href={`${prefix}/`} className="flex items-center gap-3" aria-label={`${store.name} home`}>
       {mode !== "name" && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={mediaUrl(store.logo_url!)} alt={mode === "logo" ? store.name : ""} className={`max-w-[220px] object-contain ${logoH} ${onBrand ? "rounded bg-white p-0.5" : ""}`} />
+        <img src={mediaUrl(store.logo_url!)} srcSet={optimizedMediaSrcSet(store.logo_url!)} sizes="220px" alt={mode === "logo" ? store.name : ""} loading="eager" decoding="async" className={`max-w-[220px] object-contain ${logoH} ${onBrand ? "rounded bg-white p-0.5" : ""}`} />
       )}
       {mode !== "logo" && (
         <span className={`${font} ${big ? "text-3xl" : "text-2xl"} ${mode === "both" && !big ? "hidden sm:inline" : ""}`} style={{ color: onBrand ? "var(--on-brand)" : "var(--brand-ink)" }}>{store.name}</span>
