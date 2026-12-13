@@ -1,4 +1,5 @@
 "use client";
+import { useDebounce } from "@/lib/useDebounce";
 import Shell from "@/components/Shell";
 import { ErrorText, PageHeader, Panel, Skel } from "@/components/ui";
 import { call, useLoad } from "@/lib/client";
@@ -35,12 +36,13 @@ export default function AdminPaymentsPage() {
   const storeName = (id: string) => storeMap.get(id) ?? `Store ${id.slice(0, 8)}…`;
   const statuses = useMemo(() => [...new Set((data ?? []).map((p) => p.status))], [data]);
   const providers = useMemo(() => [...new Set((data ?? []).map((p) => p.provider))], [data]);
+  const dq = useDebounce(q);
   const filtered = useMemo(() => {
-    const t = q.trim().toLowerCase();
+    const t = dq.trim().toLowerCase();
     const rows = (data ?? []).filter((p) => (!statusF || p.status === statusF) && (!providerF || p.provider === providerF) && (!t || [p.plan_name, storeMap.get(p.tenant_id), p.tenant_id, p.provider_ref, p.transaction_uuid, p.manual_note].some((v) => v?.toLowerCase().includes(t))));
     const ts = (p: Payment) => (p.created_at ? Date.parse(p.created_at) : 0);
     return rows.sort((x, y) => sort === "old" ? ts(x) - ts(y) : sort === "high" ? y.amount - x.amount : sort === "low" ? x.amount - y.amount : ts(y) - ts(x));
-  }, [data, q, statusF, providerF, sort, storeMap]);
+  }, [data, dq, statusF, providerF, sort, storeMap]);
   const pages = Math.max(1, Math.ceil(filtered.length / size));
   const pageRows = filtered.slice((Math.min(page, pages) - 1) * size, Math.min(page, pages) * size);
   const chosenPlan = plans.find((p) => p.id === planId);
