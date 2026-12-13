@@ -2,6 +2,7 @@
 import { useRef, useState } from "react";
 import { Spinner } from "@/components/ui";
 import { call } from "@/lib/client";
+import { useConfirm } from "@/components/ConfirmDialog";
 import type { PageDoc, PageKind, Section, SectionType } from "@/lib/pages";
 import { isCustom } from "@/lib/pages";
 import { Preset, presetsFor, replacedBy } from "./presets";
@@ -84,10 +85,12 @@ export function LibraryPanel({ items, error, canEdit, toSave, pageTitle, cannotU
   const [name, setName] = useState(toSave?.name ?? "");
   const [busy, setBusy] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
+  const { ask: askConfirm, dialog: confirmDialog } = useConfirm();
   const [err, setErr] = useState("");
   const run = async (key: string, fn: () => Promise<void>) => { setBusy(key); setErr(""); try { await fn(); } catch (e) { setErr((e as Error).message); } finally { setBusy(null); } };
   return (
     <div>
+      {confirmDialog}
       <Head icon="📚" title="Saved sections" about="Sections you built and kept. Add a copy to any page: changing the copy never changes the saved one." onClose={onClose} />
       {toSave && (
         <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) run("save", () => onSave(name.trim())); }} className="border-b border-ink-100 bg-marigold-100/50 p-4">
@@ -130,7 +133,7 @@ export function LibraryPanel({ items, error, canEdit, toSave, pageTitle, cannotU
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 <button disabled={!canEdit || !!why} onClick={() => onInsert(s)} className={BTN} title={why ?? undefined}>Add to {pageTitle.toLowerCase()}</button>
                 <button disabled={!canEdit} onClick={() => setEditing({ id: s.id, name: s.name })} className={BTN}>Rename</button>
-                <button disabled={!canEdit || busy === s.id} onClick={() => { if (window.confirm(`Delete "${s.name}" from your library? Pages that already use it keep their copy.`)) run(s.id, () => onDelete(s)); }}
+                <button disabled={!canEdit || busy === s.id} onClick={async () => { if (await askConfirm({ title: `Delete "${s.name}"?`, message: "It will be removed from your library. Pages that already use it keep their copy.", confirmLabel: "Delete", danger: true })) run(s.id, () => onDelete(s)); }}
                   className={`${BTN} !text-magenta-600`}>Delete</button>
               </div>
               {why && <p className="mt-1.5 text-xs text-ink-400">{why}</p>}

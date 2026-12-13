@@ -4,6 +4,7 @@ import Shell from "@/components/Shell";
 import { Avatar, Badge, Button, Empty, ErrorText, PageHeader, Panel, Pills, SkelRows } from "@/components/ui";
 import { call, useLoad } from "@/lib/client";
 import { dash } from "@/lib/routes";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type U = {
   id: string; email: string; full_name: string; is_active: boolean; is_platform_admin: boolean; created_at: string;
@@ -12,6 +13,7 @@ type U = {
 type Filter = "all" | "admins" | "inactive" | "no_store";
 
 export default function UsersPage() {
+  const { ask: askConfirm, dialog: confirmDialog } = useConfirm();
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -24,7 +26,7 @@ export default function UsersPage() {
     || (filter === "inactive" && !u.is_active) || (filter === "no_store" && u.stores.length === 0));
 
   const change = async (u: U, body: Partial<Pick<U, "is_active" | "is_platform_admin">>, ask: string) => {
-    if (!confirm(ask)) return;
+    if (!(await askConfirm({ title: "Are you sure?", message: ask, confirmLabel: "Yes, continue" }))) return;
     setBusy(u.id); setErr("");
     try { await call(`/admin/users/${u.id}`, { method: "PATCH", body }); reload(); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(null); }
@@ -32,6 +34,7 @@ export default function UsersPage() {
 
   return (
     <Shell path="/admin/users">
+      {confirmDialog}
       <PageHeader title="Users" sub="Everyone with a Kinyo account, and the stores they work in." />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Pills label="Show" value={filter} onChange={setFilter} options={[

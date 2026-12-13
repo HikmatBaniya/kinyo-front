@@ -7,6 +7,7 @@ import { call, useLoad } from "@/lib/client";
 import { ApiError } from "@/lib/api";
 import { Catalogue, Plan, limitText, price, useStorePlan } from "@/lib/plans";
 import { useToasts } from "@/components/list";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type Available = { catalogue: Catalogue; plans: Omit<Plan, "stores" | "is_active" | "sort">[] };
 type PaymentOptions = { payments_enabled: boolean; can_manage_payments: boolean; providers: { khalti: boolean; esewa: boolean } };
@@ -41,8 +42,9 @@ export default function Billing() {
     } catch (e) { toast((e as Error).message, "err"); }
     finally { setVerifyingId(null); }
   };
+  const { ask, dialog: confirmDialog } = useConfirm();
   const cancelPayment = async (paymentId: string) => {
-    if (!window.confirm("Cancel this payment attempt? Only do this if you did not complete payment on the provider's page.")) return;
+    if (!(await ask({ title: "Cancel this payment attempt?", message: "Only do this if you did not complete payment on the provider's page.", confirmLabel: "Cancel payment", cancelLabel: "Keep it", danger: true }))) return;
     setVerifyingId(paymentId);
     try {
       const result = await call<Payment>(`/payments/${paymentId}/cancel`, { method: "POST", storeId: id });
@@ -93,6 +95,7 @@ export default function Billing() {
   };
   return (
     <div className="mx-auto max-w-5xl">
+      {confirmDialog}
       <PageHeader title="Billing" sub="Manage your subscription, compare plans, and choose how you want to upgrade." />
 
       <Panel className="mb-8 overflow-hidden">
