@@ -17,14 +17,23 @@ export function PremiumTag() {
 
 /** The seller's view of their plan: what it includes and how close they are to each limit. */
 export default function PlanSummary({ plan }: { plan: StorePlan }) {
+  const expiry = plan.expires_at ? new Date(plan.expires_at) : null;
+  const daysLeft = expiry ? Math.ceil((expiry.getTime() - Date.now()) / 86_400_000) : null;
+  const expiryLabel = expiry?.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   return (
     <div className="px-5 py-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-display text-xl font-bold">{plan.plan.name} <span className="text-sm font-normal text-ink-500">· {price(plan.plan.price_monthly)}</span></p>
         <p className="text-xs text-ink-500">
-          {plan.expired ? "Your previous plan ended." : plan.expires_at ? `Renews or ends on ${new Date(plan.expires_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}` : ""}
+          {plan.expired ? "Your previous plan ended." : expiryLabel ? `Plan ends ${expiryLabel}` : ""}
         </p>
       </div>
+      {!plan.expired && expiryLabel && daysLeft !== null && daysLeft <= 30 && (
+        <div className={`mt-3 rounded-xl px-4 py-3 text-sm ${daysLeft <= 7 ? "bg-magenta-100 text-magenta-600" : "bg-marigold-100 text-ink-800"}`} role="status">
+          <p className="font-semibold">{daysLeft <= 0 ? "Your plan ends today" : `Your plan ends in ${daysLeft} ${daysLeft === 1 ? "day" : "days"}`}</p>
+          <p className="mt-0.5">Renew by {expiryLabel} to keep your current plan features. Plans do not renew automatically.</p>
+        </div>
+      )}
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         {Object.entries(LIMIT_LABELS).map(([k, label]) => {
           const used = plan.usage[k] ?? 0, cap = plan.limits[k];
