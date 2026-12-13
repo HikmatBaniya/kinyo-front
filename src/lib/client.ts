@@ -20,7 +20,10 @@ export const LAST_STORE = "kinyo:last-store";
 export const getToken = () => (typeof window === "undefined" ? null : localStorage.getItem(KEY));
 const apiCache = new Map<string, { expires: number; value: unknown }>();
 const apiPending = new Map<string, Promise<unknown>>();
-const API_CACHE_MS = 15_000;
+// Keep recent dashboard GETs available while moving between pages. Explicit
+// revalidation still happens on writes, so this is a navigation cache rather
+// than a long-lived source of truth.
+const API_CACHE_MS = 60_000;
 let apiCacheEpoch = 0;
 let lastFocusRevalidation = 0;
 export function revalidateApiCache() { apiCache.clear(); apiPending.clear(); apiCacheEpoch += 1; }
@@ -64,7 +67,11 @@ export async function call<T>(path: string, opts: { method?: string; body?: unkn
       const msg = typeof d === "string" ? d : d && typeof d.message === "string" ? d.message : Array.isArray(d) ? d.map((e: { loc: string[]; msg: string }) => `${e.loc.slice(1).join(".")}: ${e.msg}`).join("; ") : "Request failed";
       throw new ApiError(r.status, msg);
     }
-    if (method !== "GET") revalidateApiCache();
+    if (method !== "GET") {
+      // A successful write can affect several cached views (orders, overview,
+      // analytics, etc.); invalidate before storing the write response.
+      revalidateApiCache();
+    }
     if (r.status === 204) return undefined;
     const data = await r.json().catch(() => ({}));
     if (cacheable && requestEpoch === apiCacheEpoch) apiCache.set(cacheKey, { expires: Date.now() + API_CACHE_MS, value: data });
@@ -124,7 +131,9 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
     const refresh = () => {
       if (document.visibilityState !== "visible" || Date.now() - lastFocusRevalidation < 5_000) return;
       lastFocusRevalidation = Date.now();
-      revalidateApiCache();
+      // Do not discard cached dashboard data on every tab return. Entries have
+      // a short TTL and writes invalidate them; retaining them avoids a burst
+      // of duplicate requests after focusing the app.
       setTick((t) => t + 1);
     };
     window.addEventListener("focus", refresh);

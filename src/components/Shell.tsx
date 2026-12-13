@@ -1,5 +1,7 @@
 "use client";
 import { useDebounce } from "@/lib/useDebounce";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Logo from "./Logo";
 import UserAvatar from "./UserAvatar";
@@ -75,13 +77,13 @@ function Switcher({ stores, current }: { stores: MyStore[]; current?: MyStore })
         <div role="menu" className="absolute inset-x-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-ink-200 bg-white p-1.5 text-ink-900 shadow-2xl">
           <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-400">Your stores</p>
           {stores.map((s) => (
-            <a key={s.id} role="menuitem" href={dash(`/store/${s.id}`)} className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm hover:bg-ink-50 ${s.id === current?.id ? "bg-ink-50 font-semibold" : ""}`}>
+            <Link key={s.id} role="menuitem" href={dash(`/store/${s.id}`)} prefetch className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm hover:bg-ink-50 ${s.id === current?.id ? "bg-ink-50 font-semibold" : ""}`}>
               <StoreMark store={s} size={26} /><span className="min-w-0 flex-1 truncate">{s.name}</span>
               {s.id === current?.id && <span className="text-leaf-600">✓</span>}
-            </a>
+            </Link>
           ))}
           <div className="my-1.5 border-t border-ink-100" />
-          <a role="menuitem" href={dash("/?all")} className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm text-ink-700 hover:bg-ink-50"><Icon d={I.grid} s={16} />All stores</a>
+          <Link role="menuitem" href={dash("/?all")} prefetch className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm text-ink-700 hover:bg-ink-50"><Icon d={I.grid} s={16} />All stores</Link>
           <button type="button" role="menuitem" onClick={() => { setOpen(false); openCreateStore(); }} className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-semibold text-ink-900 hover:bg-marigold-100"><Icon d={I.plus} s={16} />Create new store</button>
         </div>
       )}
@@ -232,6 +234,7 @@ function ShellSkeleton() {
 
 /* ---------------- shell ---------------- */
 export default function Shell({ children, storeId, path, title }: { children: React.ReactNode; storeId?: string; path?: string; title?: string }) {
+  const pathname = usePathname();
   const user = useUser();
   const { data: stores } = useLoad(() => call<MyStore[]>("/stores/mine"));
   const [lastId, setLastId] = useState<string | null>(null);
@@ -262,12 +265,13 @@ export default function Shell({ children, storeId, path, title }: { children: Re
   const inStore = !!storeId;
 
   const Item = ({ href, label, icon, active, badge }: { href: string; label: string; icon: keyof typeof I; active: boolean; badge?: number }) => (
-    <a href={href} aria-current={active ? "page" : undefined}
+    <Link href={href} prefetch aria-current={active ? "page" : undefined}
+      onNavigate={() => setOpen(false)}
       className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] font-medium transition-colors ${active ? "bg-white/10 text-white" : "text-ink-300 hover:bg-white/5 hover:text-white"}`}>
       {active && <span className="absolute -left-3 top-2 h-6 w-1 rounded-r bg-marigold-500" />}
       <span className={active ? "text-marigold-400" : "text-ink-400 group-hover:text-ink-200"}><Icon d={I[icon]} /></span>{label}
       {!!badge && <span className="ml-auto rounded-full bg-marigold-500 px-2 py-0.5 text-[11px] font-bold text-ink-950">{badge}</span>}
-    </a>
+    </Link>
   );
   const section = (t: string) => <p className="px-3 pb-2 pt-6 text-[11px] font-bold uppercase tracking-[0.14em] text-ink-500">{t}</p>;
   const is = (seg: string) => inStore && here.endsWith(seg);
@@ -354,7 +358,7 @@ export default function Shell({ children, storeId, path, title }: { children: Re
         </div>
       </aside>
 
-      <div className="relative min-w-0 lg:h-full lg:flex-1 lg:overflow-y-auto">
+      <div key={pathname} className="relative min-w-0 lg:h-full lg:flex-1 lg:overflow-y-auto">
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-ink-200/70 bg-ink-50 px-4 sm:px-5 lg:px-8">
           <button className="rounded-md p-1.5 text-ink-700 hover:bg-ink-100 lg:hidden" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}><Icon d={I.menu} s={22} /></button>
           <p className="hidden shrink-0 font-display text-lg font-bold md:block">{pageName}</p>
