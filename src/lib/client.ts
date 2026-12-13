@@ -18,7 +18,17 @@ export function useBusy() {
 const KEY = "kinyo_token";
 export const LAST_STORE = "kinyo:last-store";
 export const getToken = () => (typeof window === "undefined" ? null : localStorage.getItem(KEY));
-export const setToken = (t: string | null) => (t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY));
+const apiCache = new Map<string, { expires: number; value: unknown }>();
+const apiPending = new Map<string, Promise<unknown>>();
+const API_CACHE_MS = 15_000;
+let apiCacheEpoch = 0;
+let lastFocusRevalidation = 0;
+export function revalidateApiCache() { apiCache.clear(); apiPending.clear(); apiCacheEpoch += 1; }
+export const setToken = (t: string | null) => {
+  revalidateApiCache();
+  if (t) localStorage.setItem(KEY, t);
+  else localStorage.removeItem(KEY);
+};
 
 /** Where to go after signing in (e.g. back to an invite link). Same-site paths only. */
 const NEXT = "kinyo:next";
@@ -29,24 +39,40 @@ export function takeNext(): string | null {
   return n && n.startsWith("/") && !n.startsWith("//") ? n : null;
 }
 
-export async function call<T>(path: string, opts: { method?: string; body?: unknown; storeId?: string } = {}): Promise<T> {
+export async function call<T>(path: string, opts: { method?: string; body?: unknown; storeId?: string; cache?: boolean } = {}): Promise<T> {
+  const method = opts.method ?? (opts.body ? "POST" : "GET");
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
   if (opts.storeId) headers["X-Store-Id"] = opts.storeId;
-  const r = await fetch(`${BROWSER_API}/v1${path}`, {
-    method: opts.method ?? (opts.body ? "POST" : "GET"),
-    headers,
-    body: opts.body ? JSON.stringify(opts.body) : undefined,
-  });
-  if (r.status === 204) return undefined as T;
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    const d = data.detail;
-    const msg = typeof d === "string" ? d : d && typeof d.message === "string" ? d.message : Array.isArray(d) ? d.map((e: { loc: string[]; msg: string }) => `${e.loc.slice(1).join(".")}: ${e.msg}`).join("; ") : "Request failed";
-    throw new ApiError(r.status, msg);
+  const cacheable = method === "GET" && opts.cache !== false;
+  const cacheKey = `${token ?? "anonymous"}:${opts.storeId ?? ""}:${BROWSER_API}/v1${path}`;
+  const requestEpoch = apiCacheEpoch;
+  if (cacheable) {
+    const cached = apiCache.get(cacheKey);
+    if (cached && cached.expires > Date.now()) return structuredClone(cached.value) as T;
+    const pending = apiPending.get(cacheKey);
+    if (pending) return structuredClone(await pending) as T;
   }
-  return data as T;
+  const request = (async () => {
+    const r = await fetch(`${BROWSER_API}/v1${path}`, {
+      method, headers, body: opts.body ? JSON.stringify(opts.body) : undefined,
+    });
+    if (!r.ok) {
+      const data = await r.json().catch(() => ({}));
+      const d = data.detail;
+      const msg = typeof d === "string" ? d : d && typeof d.message === "string" ? d.message : Array.isArray(d) ? d.map((e: { loc: string[]; msg: string }) => `${e.loc.slice(1).join(".")}: ${e.msg}`).join("; ") : "Request failed";
+      throw new ApiError(r.status, msg);
+    }
+    if (method !== "GET") revalidateApiCache();
+    if (r.status === 204) return undefined;
+    const data = await r.json().catch(() => ({}));
+    if (cacheable && requestEpoch === apiCacheEpoch) apiCache.set(cacheKey, { expires: Date.now() + API_CACHE_MS, value: data });
+    return data;
+  })();
+  if (cacheable) apiPending.set(cacheKey, request);
+  try { return structuredClone(await request) as T; }
+  finally { if (apiPending.get(cacheKey) === request) apiPending.delete(cacheKey); }
 }
 
 export async function uploadImage(file: File, storeId: string): Promise<string> {
@@ -94,6 +120,16 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
     fn().then(setData).catch((e) => setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, tick]);
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState !== "visible" || Date.now() - lastFocusRevalidation < 5_000) return;
+      lastFocusRevalidation = Date.now();
+      revalidateApiCache();
+      setTick((t) => t + 1);
+    };
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, []);
   return { data, error, reload: () => setTick((t) => t + 1) };
 }
 
