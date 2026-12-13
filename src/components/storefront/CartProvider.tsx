@@ -14,6 +14,9 @@ type Ctx = {
   add: (variantId: string, qty?: number) => Promise<string | null>;
   setQty: (variantId: string, qty: number) => Promise<string | null>;
   refresh: () => Promise<void>; clear: () => void;
+  /** Returns an error message to show, or null when the code was applied (or removed). */
+  applyCoupon: (code: string) => Promise<string | null>;
+  removeCoupon: () => Promise<string | null>;
 };
 const C = createContext<Ctx | null>(null);
 export const useCart = () => useContext(C)!;
@@ -63,6 +66,20 @@ export default function CartProvider({ children }: { children: React.ReactNode }
       return e;
     },
     setQty: put, refresh,
+    applyCoupon: async (code) => {
+      const t = localStorage.getItem(cartKey());
+      if (!t) return "Add something to your cart first";
+      const r = await sf<Cart>("/cart/coupon", { method: "PUT", token: t, json: { code } });
+      if (!r.ok) return detailText(r.data.detail);
+      setCart(r.data); return null;
+    },
+    removeCoupon: async () => {
+      const t = localStorage.getItem(cartKey());
+      if (!t) return null;
+      const r = await sf<Cart>("/cart/coupon", { method: "DELETE", token: t });
+      if (!r.ok) return detailText(r.data.detail);
+      setCart(r.data); return null;
+    },
     clear: () => { localStorage.removeItem(cartKey()); setCart(null); },
   };
   return (

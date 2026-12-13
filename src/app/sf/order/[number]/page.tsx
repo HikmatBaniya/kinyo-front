@@ -89,6 +89,7 @@ export default function OrderPage() {
       </ul>
       <dl className="tnum mt-4 space-y-1 text-sm">
         <div className="flex justify-between"><dt className="text-ink-500">Subtotal</dt><dd>{formatPrice(order.subtotal)}</dd></div>
+        {Number(order.discount) > 0 && <div className="flex justify-between"><dt className="text-ink-500">Discount{order.coupon_code ? ` (${order.coupon_code})` : ""}</dt><dd className="font-medium text-emerald-700">−{formatPrice(order.discount)}</dd></div>}
         <div className="flex justify-between"><dt className="text-ink-500">Delivery</dt><dd>{Number(order.shipping) === 0 ? "Free" : formatPrice(order.shipping)}</dd></div>
         <div className="flex justify-between text-base font-semibold"><dt>{order.payment_status === "paid" ? (order.payment_method === "khalti" ? "Paid with Khalti" : "Paid in cash") : order.payment_method === "khalti" ? "Khalti payment pending" : "Pay on delivery"}</dt><dd>{formatPrice(order.total)}</dd></div>
       </dl>

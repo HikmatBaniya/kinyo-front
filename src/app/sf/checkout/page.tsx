@@ -4,6 +4,7 @@ import { formatPrice } from "@/lib/api";
 import { cartKey, detailText, ordersKey, sf, useCart } from "@/components/storefront/CartProvider";
 import { usePrefix } from "@/components/storefront/StorePrefix";
 import { PageLoading, Spinner } from "@/components/ui";
+import CouponBox from "@/components/storefront/CouponBox";
 
 const field = "w-full border border-ink-200 bg-surface px-3 py-2.5 focus:border-ink-700 focus:outline-none focus:ring-2 focus:ring-marigold-500/40";
 
@@ -68,7 +69,7 @@ export default function Checkout() {
       </div>
       <div className="grid items-start gap-8 lg:grid-cols-[1fr_380px]">
         <form id="checkout" onSubmit={submit} className="space-y-6">
-          {err && <p role="alert" className="bg-magenta-100 px-4 py-3 text-sm text-magenta-600" style={R}>{err} {err.includes("no longer available") && <a href={`${prefix}/cart`} className="font-semibold underline">Review your cart</a>}</p>}
+          {err && <p role="alert" className="bg-magenta-100 px-4 py-3 text-sm text-magenta-600" style={R}>{err} {(err.includes("no longer available") || err.includes("Remove the code")) && <a href={`${prefix}/cart`} className="font-semibold underline">Review your cart</a>}</p>}
           <section className={card} style={R}>
             {step(1, "Contact", "We'll use this to confirm your order.")}
             <div className="grid gap-4 sm:grid-cols-2">
@@ -110,8 +111,10 @@ export default function Checkout() {
               </li>
             ))}
           </ul>
-          <dl className="tnum mt-2 space-y-2 border-t border-ink-200 pt-4 text-sm">
+          <CouponBox />
+          <dl className="tnum mt-4 space-y-2 border-t border-ink-200 pt-4 text-sm">
             <div className="flex justify-between"><dt className="text-ink-500">Subtotal</dt><dd>{formatPrice(subtotal)}</dd></div>
+            {Number(cart.discount) > 0 && <div className="flex justify-between"><dt className="text-ink-500">Discount{cart.coupon_code ? ` (${cart.coupon_code})` : ""}</dt><dd className="font-medium text-emerald-700">−{formatPrice(cart.discount)}</dd></div>}
             <div className="flex justify-between"><dt className="text-ink-500">Delivery</dt><dd>{Number(cart.shipping) === 0 ? "Free" : formatPrice(cart.shipping)}</dd></div>
             <div className="flex justify-between border-t border-ink-100 pt-3 text-lg font-bold"><dt>Total</dt><dd>{formatPrice(cart.total)}</dd></div>
           </dl>
