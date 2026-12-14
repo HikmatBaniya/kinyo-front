@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const API = process.env.API_URL ?? "http://localhost:8000";
+const API = process.env.API_URL ?? "http://localhost:8765";
 const PATH_MODE = process.env.NEXT_PUBLIC_ROUTING === "path";
 
 type Resolution = { kind: "dashboard" | "marketing" | "storefront" | "not_found" };
