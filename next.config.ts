@@ -10,8 +10,22 @@ const mediaPatterns = [process.env.API_URL, process.env.NEXT_PUBLIC_API_URL].fla
   }
 });
 
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+];
+
 const nextConfig: NextConfig = {
   devIndicators: false,
+  async headers() {
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // The dashboard is never embedded. Storefront pages are: the editor and brand pages preview them in a frame.
+      { source: "/dash/:path*", headers: [{ key: "X-Frame-Options", value: "DENY" }] },
+    ];
+  },
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
   images: {
     remotePatterns: [...mediaPatterns, { protocol: "https", hostname: "**.supabase.co", pathname: "/**" }],
