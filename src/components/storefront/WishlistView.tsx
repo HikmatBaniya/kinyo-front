@@ -35,20 +35,22 @@ export default function WishlistView({ design, currency, prefix }: { design: Des
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, key]);
 
-  const loading = !ready || products === null;
+  // Card placeholders only while products are really being fetched. An empty wishlist has nothing to fetch.
+  const fetching = ready && !!key && products === null;
+  const list = key ? products ?? [] : [];
   return (
     <div>
       <div className="mb-8 flex flex-wrap items-end justify-between gap-2">
         <h1 className={`${headingFont()} text-4xl font-bold`} style={{ color: "var(--brand-ink)" }}>Your wishlist</h1>
-        {!loading && !!products.length && <p className="text-sm text-ink-500">{products.length} {products.length === 1 ? "item" : "items"}</p>}
+        {!!list.length && <p className="text-sm text-ink-500">{list.length} {list.length === 1 ? "item" : "items"}</p>}
       </div>
       {gone > 0 && <p role="status" className="mb-6 border border-ink-200 bg-ink-50 px-4 py-3 text-sm text-ink-600" style={{ borderRadius: "var(--r)" }}>{gone === 1 ? "1 saved item is" : `${gone} saved items are`} no longer sold here and was removed.</p>}
       {failed && <p role="alert" className="mb-6 text-sm text-magenta-600">Could not refresh your wishlist. Showing what we already have.</p>}
-      {loading ? (
+      {!ready ? null : fetching ? (
         <div role="status" aria-label="Loading your wishlist" className={GRID}>
           {Array.from({ length: 4 }, (_, i) => <div key={i}><Skel className="aspect-[4/5] !rounded-xl" /><Skel className="mt-3 h-3.5 w-3/4" /><Skel className="mt-2 h-3 w-1/3" /></div>)}
         </div>
-      ) : !products.length ? (
+      ) : !list.length ? (
         <div className="mx-auto max-w-sm py-16 text-center">
           <p className="text-lg font-semibold">Nothing saved yet</p>
           <p className="mt-1 text-ink-500">Tap the heart on any product to keep it here for later.</p>
@@ -56,7 +58,7 @@ export default function WishlistView({ design, currency, prefix }: { design: Des
         </div>
       ) : (
         <ul className={GRID}>
-          {products.map((p) => <li key={p.id} className="flex"><div className="w-full"><ProductCard p={p} design={design} currency={currency} prefix={prefix} /></div></li>)}
+          {list.map((p) => <li key={p.id} className="flex"><div className="w-full"><ProductCard p={p} design={design} currency={currency} prefix={prefix} /></div></li>)}
         </ul>
       )}
     </div>

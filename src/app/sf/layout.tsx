@@ -46,10 +46,7 @@ function StoreLoading() {
   return (
     <div aria-label="Loading store" className="mx-auto min-h-screen max-w-6xl px-5 py-6" role="status">
       <div className="h-8 w-36 animate-pulse rounded bg-ink-100" />
-      <div className="mt-8 h-56 animate-pulse rounded-2xl bg-ink-100" />
-      <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-        {Array.from({ length: 8 }, (_, i) => <div key={i}><div className="aspect-[4/5] animate-pulse rounded-xl bg-ink-100" /><div className="mt-3 h-3 animate-pulse rounded bg-ink-100" /></div>)}
-      </div>
+      <div className="mt-8 h-40 animate-pulse rounded-2xl bg-ink-100" />
       <span className="sr-only">Loading store content</span>
     </div>
   );
