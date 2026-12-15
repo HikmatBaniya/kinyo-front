@@ -26,46 +26,46 @@ export default function CartPage() {
   const toFree = cart.free_shipping_over ? Number(cart.free_shipping_over) - (Number(cart.subtotal) - Number(cart.discount)) : 0;
 
   return (
-    <div className="grid gap-10 lg:grid-cols-[1fr_360px]">
+    <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-10">
       <div>
         <h1 className="mb-6 text-3xl font-bold">Your cart</h1>
         {err && <p role="alert" className="mb-4 rounded-lg bg-magenta-100 px-3 py-2 text-sm text-magenta-600">{err}</p>}
         <ul className="divide-y divide-ink-100 border-y border-ink-100">
           {cart.lines.map((l) => (
-            <li key={l.variant_id} className="flex gap-4 py-5">
-              <a href={`${prefix}/products/${l.product_slug}`} className="h-24 w-20 shrink-0 overflow-hidden bg-ink-100" style={{ borderRadius: "var(--r)" }}>
+            <li key={l.variant_id} className="flex min-w-0 gap-3 py-4 sm:gap-4 sm:py-5">
+              <a href={`${prefix}/products/${l.product_slug}`} className="h-20 w-16 shrink-0 overflow-hidden bg-ink-100 sm:h-24 sm:w-20" style={{ borderRadius: "var(--r)" }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {l.image ? <img src={mediaUrl(l.image)} srcSet={optimizedMediaSrcSet(l.image)} sizes="48px" alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <Placeholder text={l.product_title} className="!text-xl" />}
               </a>
-              <div className="flex flex-1 flex-col justify-between">
-                <div className="flex justify-between gap-3">
-                  <div><a href={`${prefix}/products/${l.product_slug}`} className="font-semibold">{l.product_title}</a>
+              <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
+                <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:justify-between sm:gap-3">
+                  <div className="min-w-0"><a href={`${prefix}/products/${l.product_slug}`} className="break-words font-semibold">{l.product_title}</a>
                     {l.variant_title !== "Default" && <p className="text-sm text-ink-500">{l.variant_title}</p>}
                     {!l.ok && <p className="mt-1 text-sm font-medium text-magenta-600">{l.available === 0 ? "Sold out" : `Only ${l.available} left`}. Lower the quantity or remove it.</p>}</div>
-                  <p className="tnum font-semibold">{formatPrice(l.line_total)}</p>
+                  <p className="tnum shrink-0 text-sm font-semibold sm:text-base">{formatPrice(l.line_total)}</p>
                 </div>
-                <div className="flex items-center gap-4">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:gap-4">
                   <div className="flex items-center rounded-lg border border-ink-200" role="group" aria-label={`Quantity of ${l.product_title}`}>
                     <button className="px-3 py-1.5 disabled:opacity-30" aria-label="Fewer" disabled={busy} onClick={() => run(async () => setErr((await setQty(l.variant_id, l.quantity - 1)) ?? ""))}>−</button>
                     <span className="tnum w-8 text-center">{l.quantity}</span>
                     <button className="px-3 py-1.5 disabled:opacity-30" aria-label="More" disabled={busy || (l.available !== null && l.quantity >= l.available)} onClick={() => run(async () => setErr((await setQty(l.variant_id, l.quantity + 1)) ?? ""))}>+</button>
                   </div>
                   <button className="text-sm text-ink-500 underline disabled:opacity-40" disabled={busy} onClick={() => run(async () => setErr((await setQty(l.variant_id, 0)) ?? ""))}>Remove</button>
-                  <span className="tnum ml-auto text-sm text-ink-500">{formatPrice(l.unit_price)} each</span>
+                  <span className="tnum ml-auto text-right text-xs text-ink-500 sm:text-sm">{formatPrice(l.unit_price)} each</span>
                 </div>
               </div>
             </li>
           ))}
         </ul>
       </div>
-      <aside className="h-fit border border-ink-200 bg-surface p-6" style={{ borderRadius: "var(--r)" }}>
+      <aside className="h-fit min-w-0 border border-ink-200 bg-surface p-4 sm:p-6 lg:sticky lg:top-24" style={{ borderRadius: "var(--r)" }}>
         <h2 className="text-lg font-semibold">Order summary</h2>
         <CouponBox />
         <dl className="tnum mt-4 space-y-2 text-sm">
-          <div className="flex justify-between"><dt className="text-ink-500">Subtotal</dt><dd>{formatPrice(cart.subtotal)}</dd></div>
-          {Number(cart.discount) > 0 && <div className="flex justify-between"><dt className="text-ink-500">Discount{cart.coupon_code ? ` (${cart.coupon_code})` : ""}</dt><dd className="font-medium text-emerald-700">−{formatPrice(cart.discount)}</dd></div>}
-          <div className="flex justify-between"><dt className="text-ink-500">Delivery</dt><dd>{Number(cart.shipping) === 0 ? "Free" : formatPrice(cart.shipping)}</dd></div>
-          <div className="flex justify-between border-t border-ink-100 pt-3 text-base font-semibold"><dt>Pay on delivery</dt><dd>{formatPrice(cart.total)}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="text-ink-500">Subtotal</dt><dd className="shrink-0 text-right">{formatPrice(cart.subtotal)}</dd></div>
+          {Number(cart.discount) > 0 && <div className="flex justify-between gap-3"><dt className="min-w-0 break-words text-ink-500">Discount{cart.coupon_code ? ` (${cart.coupon_code})` : ""}</dt><dd className="shrink-0 text-right font-medium text-emerald-700">−{formatPrice(cart.discount)}</dd></div>}
+          <div className="flex justify-between gap-3"><dt className="text-ink-500">Delivery</dt><dd className="shrink-0 text-right">{Number(cart.shipping) === 0 ? "Free" : formatPrice(cart.shipping)}</dd></div>
+          <div className="flex justify-between gap-3 border-t border-ink-100 pt-3 text-base font-semibold"><dt>Pay on delivery</dt><dd className="shrink-0 text-right">{formatPrice(cart.total)}</dd></div>
         </dl>
         {toFree > 0 && Number(cart.shipping) > 0 && <p className="mt-3 rounded-lg bg-marigold-100 px-3 py-2 text-xs text-marigold-600">Add {formatPrice(toFree)} more for free delivery.</p>}
         <a href={blocked ? undefined : `${prefix}/checkout`} aria-disabled={blocked}
