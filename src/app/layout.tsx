@@ -1,14 +1,24 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
-export const metadata: Metadata = { title: "Kinyo", description: "Your own online store, without the monthly bill in dollars." };
+export const metadata: Metadata = {
+  title: "Kinyo",
+  description: "Your own online store, without the monthly bill in dollars.",
+};
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
     // suppressHydrationWarning: browser extensions (Grammarly, colour pickers, password managers) add
     // attributes to <html>/<body> before React loads. This only ignores attribute diffs on these two tags.
     <html lang="en" suppressHydrationWarning>
-      <body className="min-h-screen antialiased" suppressHydrationWarning>{children}</body>
+      <body className="min-h-screen antialiased" suppressHydrationWarning>
+        {children}
+        
+      </body>
     </html>
   );
 }

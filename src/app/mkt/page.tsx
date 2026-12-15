@@ -421,10 +421,19 @@ export default function Marketing() {
         <div className="border-t border-white/10">
           <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-6 py-6 text-xs text-ink-400 sm:flex-row">
             <p>© {new Date().getFullYear()} Kinyo. Kathmandu, Nepal.</p>
-            <a href="#top" className="hover:text-white">Back to top ↑</a>
+            <div className="flex items-center gap-5">
+              <a href="/privacy" className="hover:text-white">Privacy Policy</a>
+              <a href="/terms" className="hover:text-white">Terms of Service</a>
+              <a href="#top" className="hover:text-white">Back to top ↑</a>
+            </div>
           </div>
         </div>
       </footer>
+      <script
+          src="https://resolveai.verboid.com/widget.js"
+          data-key="wk_10LqkiTdpaq_YSKE8GpuXDwI"
+          async
+        ></script>
     </div>
   );
 }

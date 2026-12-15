@@ -20,5 +20,5 @@ export function storefrontLabel(slug: string): string {
   if (PATH_MODE) return `${typeof window === "undefined" ? "" : window.location.host}/s/${slug}`;
   return `${slug}.${new URL(ROOT_URL).host}`;
 }
-export const marketingUrl = () => (PATH_MODE ? "/" : ROOT_URL);
+export const marketingUrl = (p = "") => (PATH_MODE ? (p || "/") : `${ROOT_URL}${p}`);
 export const appUrl = (p = "") => (PATH_MODE ? `/app${p}` : `${APP_URL}${p}`);
