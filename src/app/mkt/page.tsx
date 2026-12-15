@@ -425,6 +425,11 @@ export default function Marketing() {
           </div>
         </div>
       </footer>
+      <script
+          src="https://resolveai.verboid.com/widget.js"
+          data-key="wk_10LqkiTdpaq_YSKE8GpuXDwI"
+          async
+        ></script>
     </div>
   );
 }
