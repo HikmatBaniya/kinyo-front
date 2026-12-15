@@ -124,6 +124,12 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
               : <>Already selling here? <a className="font-semibold text-ink-900 underline decoration-marigold-500 decoration-2 underline-offset-4" href={dash("/login")}>Log in</a></>}
           </p>
         </div>
+
+        <div className="relative flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-2 text-xs text-ink-400">
+          <a href={marketingUrl("/privacy")} className="transition-colors hover:text-ink-700">Privacy Policy</a>
+          <span aria-hidden>·</span>
+          <a href={marketingUrl("/terms")} className="transition-colors hover:text-ink-700">Terms of Service</a>
+        </div>
       </div>
 
       {/* ---------- visual side ---------- */}

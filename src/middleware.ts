@@ -31,6 +31,7 @@ export async function middleware(req: NextRequest) {
 
   if (PATH_MODE) {
     if (pathname === "/") return rewrite(req, "/mkt", { host });
+    if (pathname === "/privacy" || pathname === "/terms") return rewrite(req, `/mkt${pathname}`, { host });
     const m = pathname.match(/^\/s\/([a-z0-9-]+)(\/.*)?$/);
     if (m) return rewrite(req, `/sf${m[2] ?? ""}`, { host, slug: m[1] });
     return rewrite(req, "/sf/not-found-page", { host });
