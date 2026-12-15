@@ -40,10 +40,10 @@ export default async function NotFound() {
             <span className="h-1.5 w-1.5 rounded-full bg-marigold-400" /> Error 404
           </p>
           <h1 className="mt-5 font-display text-[clamp(2.4rem,6vw,4.4rem)] font-extrabold leading-[0.98] tracking-tight">
-            This page is <span className="font-serif font-medium italic text-marigold-400">out of stock.</span>
+            We couldn&apos;t <span className="font-serif font-medium italic text-marigold-400">find this page.</span>
           </h1>
           <p className="mt-5 max-w-md text-lg leading-relaxed text-white/65">
-            The link may be old, mistyped, or the page has moved. Nothing is broken on your side.
+            The address may be mistyped, outdated, or unavailable on this domain. Check the URL or head back to Kinyo.
           </p>
           <div className="mt-4"><LostPath className="bg-white/[0.07] text-white/60 ring-1 ring-white/10" /></div>
 
@@ -97,7 +97,7 @@ export default async function NotFound() {
       </section>
 
       <footer className="relative z-10 border-t border-white/10 py-5 text-center text-sm text-white/40">
-        Lost a store link? Ask the seller for their address, it looks like <span className="text-white/70">yourstore.kinyo.com</span>
+        Looking for a store? Ask the seller for its current address.
       </footer>
     </main>
   );
