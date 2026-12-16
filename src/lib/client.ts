@@ -33,6 +33,40 @@ export const setToken = (t: string | null) => {
   else localStorage.removeItem(KEY);
 };
 
+/** When the token stops being valid (seconds since epoch), read from the JWT; null if unreadable. */
+function tokenExpiry(t: string): number | null {
+  try {
+    const b = t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const exp = JSON.parse(atob(b.padEnd(b.length + ((4 - (b.length % 4)) % 4), "="))).exp;
+    return typeof exp === "number" ? exp : null;
+  } catch { return null; }
+}
+
+let signingOut = false;
+/** The session ended (expired or revoked): forget the token and go to the login page, coming back here after. */
+export function sessionExpired() {
+  if (typeof window === "undefined" || signingOut) return;
+  signingOut = true;
+  setToken(null);
+  const login = dash("/login");
+  const here = window.location.pathname + window.location.search;
+  if (!here.startsWith(login)) setNext(here);
+  window.location.href = `${login}?expired=1`;
+}
+
+// Sign out the moment the token runs out, even if the page is left open and idle.
+if (typeof window !== "undefined") {
+  const check = () => {
+    const t = getToken();
+    const exp = t ? tokenExpiry(t) : null;
+    if (exp !== null && exp * 1000 <= Date.now()) sessionExpired();
+  };
+  window.setInterval(check, 30_000);
+  window.addEventListener("focus", check);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); });
+  check();
+}
+
 /** Where to go after signing in (e.g. back to an invite link). Same-site paths only. */
 const NEXT = "kinyo:next";
 export const setNext = (path: string) => sessionStorage.setItem(NEXT, path);
@@ -62,6 +96,8 @@ export async function call<T>(path: string, opts: { method?: string; body?: unkn
       method, headers, body: opts.body ? JSON.stringify(opts.body) : undefined,
     });
     if (!r.ok) {
+      // signed-in page lost its session (expired, revoked, or signed out in another tab); auth forms handle their own 401s
+      if (r.status === 401 && (token || !path.startsWith("/auth/"))) sessionExpired();
       const data = await r.json().catch(() => ({}));
       const d = data.detail;
       const msg = typeof d === "string" ? d : d && typeof d.message === "string" ? d.message : Array.isArray(d) ? d.map((e: { loc: string[]; msg: string }) => `${e.loc.slice(1).join(".")}: ${e.msg}`).join("; ") : "Request failed";
@@ -86,6 +122,7 @@ export async function uploadImage(file: File, storeId: string): Promise<string> 
   const fd = new FormData();
   fd.append("file", file);
   const r = await fetch(`${BROWSER_API}/v1/store/uploads`, { method: "POST", headers: { Authorization: `Bearer ${getToken()}`, "X-Store-Id": storeId }, body: fd });
+  if (r.status === 401) sessionExpired();
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new ApiError(r.status, typeof data.detail === "string" ? data.detail : "Upload failed");
   return data.url as string;
@@ -114,6 +151,7 @@ export async function uploadAvatar(file: File): Promise<User> {
   const fd = new FormData();
   fd.append("file", file);
   const r = await fetch(`${BROWSER_API}/v1/auth/me/avatar`, { method: "POST", headers: { Authorization: `Bearer ${getToken()}` }, body: fd });
+  if (r.status === 401) sessionExpired();
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new ApiError(r.status, typeof data.detail === "string" ? data.detail : "Upload failed");
   return data as User;
@@ -153,6 +191,7 @@ export function uploadImageWithProgress(file: File, storeId: string, onProgress:
     xhr.onload = () => {
       let data: { url?: string; detail?: unknown } = {};
       try { data = JSON.parse(xhr.responseText); } catch {}
+      if (xhr.status === 401) sessionExpired();
       if (xhr.status >= 200 && xhr.status < 300 && data.url) resolve(data.url);
       else reject(new ApiError(xhr.status, typeof data.detail === "string" ? data.detail : "Upload failed"));
     };
@@ -171,6 +210,7 @@ export async function download(path: string, storeId: string, fallbackName: stri
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
   const r = await fetch(`${BROWSER_API}/v1${path}`, { headers });
+  if (r.status === 401 && token) sessionExpired();
   if (!r.ok) {
     const d = (await r.json().catch(() => ({}))).detail;
     throw new ApiError(r.status, typeof d === "string" ? d : d && typeof d.message === "string" ? d.message : "Download failed");

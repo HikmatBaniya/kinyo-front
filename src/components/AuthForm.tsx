@@ -19,7 +19,8 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
 
   useEffect(() => {
     // Error handed back by the Google callback page, e.g. "Google sign-in was cancelled."
-    const e = new URLSearchParams(window.location.search).get("error");
+    const q = new URLSearchParams(window.location.search);
+    const e = q.get("error") || (q.get("expired") ? "Your session has expired. Please sign in again." : null);
     if (e) { setErr(e); window.history.replaceState(null, "", window.location.pathname); }
     call<{ google: boolean }>("/auth/providers").then((p) => setGoogle(p.google)).catch(() => {});
     // Back button from Google restores this page from bfcache with the spinner still on.
