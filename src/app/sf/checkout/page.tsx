@@ -67,7 +67,7 @@ export default function Checkout() {
         <a href={`${prefix}/cart`} className="text-sm text-ink-500 hover:underline">← Back to cart</a>
         <h1 className="mt-2 text-3xl font-bold">Checkout</h1>
       </div>
-      <div className="grid items-start gap-8 lg:grid-cols-[1fr_380px]">
+      <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-8">
         <form id="checkout" onSubmit={submit} className="space-y-6">
           {err && <p role="alert" className="bg-magenta-100 px-4 py-3 text-sm text-magenta-600" style={R}>{err} {(err.includes("no longer available") || err.includes("Remove the code")) && <a href={`${prefix}/cart`} className="font-semibold underline">Review your cart</a>}</p>}
           <section className={card} style={R}>
@@ -101,12 +101,12 @@ export default function Checkout() {
             </div>
           </section>
         </form>
-        <aside className={`${card} lg:sticky lg:top-6`} style={R}>
+        <aside className={`${card} min-w-0 lg:sticky lg:top-24`} style={R}>
           <h2 className="flex items-baseline justify-between text-lg font-semibold">Order summary <span className="text-sm font-normal text-ink-500">{items} item{items === 1 ? "" : "s"}</span></h2>
-          <ul className="mt-4 divide-y divide-ink-100 text-sm">
+          <ul aria-label="Items in your order" className="mt-4 max-h-64 divide-y divide-ink-100 overflow-y-auto overscroll-contain pr-2 text-sm">
             {cart.lines.map((l) => (
-              <li key={l.variant_id} className="flex items-start justify-between gap-3 py-3">
-                <span className="min-w-0"><span className="block font-medium">{l.product_title}</span><span className="block text-xs text-ink-500">{l.variant_title !== "Default" ? `${l.variant_title} · ` : ""}Qty {l.quantity}</span></span>
+              <li key={l.variant_id} className="flex min-w-0 items-start justify-between gap-3 py-3">
+                <span className="min-w-0"><span className="block break-words font-medium">{l.product_title}</span><span className="block text-xs text-ink-500">{l.variant_title !== "Default" ? `${l.variant_title} · ` : ""}Qty {l.quantity}</span></span>
                 <span className="tnum shrink-0 font-medium">{formatPrice(l.line_total)}</span>
               </li>
             ))}

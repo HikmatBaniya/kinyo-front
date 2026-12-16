@@ -62,7 +62,12 @@ export default function Brand() {
   // The store's own product photos, so template sketches show this shop rather than stock squares.
   const { data: products } = useLoad(() => call<ProductPage>("/store/products/page?status=published&limit=8", { storeId: id }));
   // Site styles published from the site editor sit on top of this page's colours and fonts.
-  const { data: layoutPage } = useLoad(() => call<{ published: { styles?: PageStyles | null } | null }>("/store/pages/layout", { storeId: id }));
+  // Only Business plans have the editor (and its styles show on the storefront only then).
+  const hasEditor = !!plan && !noEditor;
+  const { data: layoutPage } = useLoad(
+    () => (hasEditor ? call<{ published: { styles?: PageStyles | null } | null }>("/store/pages/layout", { storeId: id }) : Promise.resolve(null)),
+    [id, hasEditor],
+  );
   const siteStyles = layoutPage?.published?.styles;
   const photos = useMemo(() => (products?.items ?? []).map((p) => p.images[0]).filter(Boolean).map(mediaUrl), [products]);
 
@@ -109,12 +114,25 @@ export default function Brand() {
   return (
     <Photos.Provider value={photos}>
       <PageHeader title="Brand and theme" sub="How your storefront looks to customers.">
-        <a href={dash(`/editor/${id}`)} className="inline-flex items-center gap-2 rounded-xl border border-ink-200 bg-white px-4 py-2.5 text-sm font-semibold text-ink-900 shadow-sm hover:border-ink-300 hover:bg-ink-50">
-          Open site editor{noEditor && <PremiumTag />}
-        </a>
+        {noEditor ? (
+          <span className="inline-flex flex-col items-end">
+            <button type="button" disabled aria-disabled="true" title={`The site editor is only on the Business plan. You're on ${plan?.plan.name ?? "a lower"} plan.`}
+              className="inline-flex cursor-not-allowed items-center gap-2 rounded-xl border border-ink-200 bg-ink-50 px-4 py-2.5 text-sm font-semibold text-ink-400">
+              🔒 Site editor
+              <span className="rounded-full bg-marigold-100 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-marigold-600">Business only</span>
+            </button>
+            <span className="mt-1 text-xs text-ink-500">
+              Not included in your {plan?.plan.name} plan. <a href={dash(`/store/${id}/billing`)} className="font-semibold underline">Upgrade to Business</a>
+            </span>
+          </span>
+        ) : (
+          <a href={dash(`/editor/${id}`)} className="inline-flex items-center gap-2 rounded-xl border border-ink-200 bg-white px-4 py-2.5 text-sm font-semibold text-ink-900 shadow-sm hover:border-ink-300 hover:bg-ink-50">
+            Open site editor
+          </a>
+        )}
         {canEdit && <Button variant="accent" busy={busy} disabled={!dirty} onClick={save}>{busy ? "Saving…" : dirty ? "Save changes" : "Saved"}</Button>}
       </PageHeader>
-      {siteStyles && (
+      {hasEditor && siteStyles && (
         <p className="mb-4 rounded-xl border border-marigold-600/30 bg-marigold-100 px-4 py-3 text-sm text-ink-800">
           Your site editor has its own <b>Site styles</b>, which replace some of the colours, fonts and shapes set here.
           {" "}<a href={dash(`/editor/${id}`)} className="font-semibold underline">Change them in the site editor</a>.
