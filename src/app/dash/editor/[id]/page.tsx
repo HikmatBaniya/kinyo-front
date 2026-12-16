@@ -3,7 +3,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useParams } from "next/navigation";
 import Logo from "@/components/Logo";
 import { Spinner } from "@/components/ui";
-import { PremiumTag } from "@/components/PlanSummary";
 import { BLOCK_DEFS, Field, Group, SECTIONS, STARTER, bodyTypes, canDuplicate, canRemove, cannotAdd, inheritLabel, newId } from "@/components/editor/schema";
 import SectionList from "@/components/editor/SectionList";
 import PhotoGrid from "@/components/editor/PhotoGrid";
@@ -16,6 +15,7 @@ import { Design, FONT_LABEL, OPTIONS, Tokens, resolveDesign } from "@/lib/design
 import { BLOCKS, Block, PageDoc, PageKind, PageStyles, Section, SectionType, isCustom, videoEmbed } from "@/lib/pages";
 import { dash, storefrontUrl } from "@/lib/routes";
 import { useConfirm } from "@/components/ConfirmDialog";
+import { StorePlan } from "@/lib/plans";
 
 type PageState = { kind: PageKind; draft: PageDoc; published: PageDoc; version: number; published_at: string | null; customized: boolean; can_edit: boolean };
 type Status = "idle" | "pending" | "saving" | "error" | "conflict";
@@ -41,7 +41,39 @@ const MAX_PAGES = 20;
 /** Store addresses offered when typing a link (menus, buttons). */
 const LinkOptions = createContext<{ value: string; label: string }[]>([]);
 
-export default function SiteEditor() {
+/** The site editor is part of the Business plan: other plans get an upgrade screen and never load the editor. */
+export default function SiteEditorGate() {
+  const { id } = useParams<{ id: string }>();
+  const signedIn = typeof window === "undefined" || !!getToken();
+  useEffect(() => { if (!getToken()) { setNext(dash(`/editor/${id}`)); window.location.href = dash("/login"); } }, [id]);
+  const plan = useLoad(() => (signedIn ? call<StorePlan>("/store/plan", { storeId: id }) : new Promise<StorePlan>(() => {})), [id]);
+
+  if (plan.error) return <Center><p className="text-magenta-600">{plan.error}</p><a href={dash(`/store/${id}/brand`)} className="mt-3 font-semibold underline">Back to the dashboard</a></Center>;
+  if (!plan.data) return <Center><Spinner className="h-6 w-6" /><p className="mt-3 text-sm text-ink-500">Opening the site editor…</p></Center>;
+  if (!plan.data.features.site_editor) return <EditorLocked storeId={id} planName={plan.data.plan.name} />;
+  return <SiteEditor />;
+}
+
+function EditorLocked({ storeId, planName }: { storeId: string; planName: string }) {
+  return (
+    <Center>
+      <div className="max-w-md rounded-3xl border border-ink-200 bg-white p-8 text-center shadow-sm">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-marigold-100 text-2xl" aria-hidden>🔒</div>
+        <h1 className="mt-4 text-xl font-bold text-ink-900">The site editor is only on the Business plan</h1>
+        <p className="mt-2 text-sm text-ink-600">
+          The <b>{planName}</b> plan does not include it. Upgrade to Business to rearrange, restyle and add sections and pages to your storefront.
+        </p>
+        <p className="mt-2 text-xs text-ink-500">Anything you built on Business before is kept and comes back when you upgrade.</p>
+        <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
+          <a href={dash(`/store/${storeId}/billing`)} className="rounded-xl bg-ink-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-ink-800">See plans</a>
+          <a href={dash(`/store/${storeId}/brand`)} className="rounded-xl border border-ink-200 px-4 py-2.5 text-sm font-semibold text-ink-900 hover:bg-ink-50">Back to the dashboard</a>
+        </div>
+      </div>
+    </Center>
+  );
+}
+
+function SiteEditor() {
   const { ask: askConfirm, dialog: confirmDialog } = useConfirm();
   const { id } = useParams<{ id: string }>();
   const stores = useLoad(() => call<MyStore[]>("/stores/mine"), []);
@@ -71,9 +103,6 @@ export default function SiteEditor() {
   const timers = useRef<Record<string, number | undefined>>({});
   const inflight = useRef<Record<string, Promise<void> | undefined>>({});
   const kinds = () => Object.keys(pagesRef.current ?? {}) as PageKind[];
-
-  // Signed in? The editor lives outside the dashboard shell, so it checks for itself.
-  useEffect(() => { if (!getToken()) { setNext(dash(`/editor/${id}`)); window.location.href = dash("/login"); } }, [id]);
 
   useEffect(() => {
     Promise.all((["layout", "home"] as const).map((k) => call<PageState>(`/store/pages/${k}`, { storeId: id })))
@@ -512,7 +541,7 @@ export default function SiteEditor() {
             <button onClick={() => window.location.reload()} className="ml-2 font-semibold underline">Load their changes</button>
             <button onClick={keepMine} className="ml-3 font-semibold underline">Keep mine</button>
           </>}</>
-            : !canEdit ? <>You can look around, but changing your site needs the <b>Site editor</b> feature<PremiumTag />, and the owner or manager role. <a className="font-semibold underline" href={dash(`/store/${id}/billing`)}>See plans</a></>
+            : !canEdit ? <>You can look around, but only the store owner or a manager can change the site.</>
             : notice}
         </div>
       )}
