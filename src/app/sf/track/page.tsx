@@ -29,7 +29,7 @@ export default function Track() {
 
   return (
     <div className="mx-auto max-w-xl">
-      <h1 className="text-3xl font-bold">Track your order</h1>
+      <h1 className="text-2xl font-bold sm:text-3xl">Track your order</h1>
       <p className="mt-1 text-ink-500">Use the order number from your confirmation and the phone number you gave at checkout.</p>
       <form onSubmit={find} className="mt-6 space-y-4 border border-ink-200 bg-surface p-5" style={{ borderRadius: "var(--r)" }}>
         <label className="block text-sm"><span className="mb-1.5 block font-medium">Order number</span><input required inputMode="numeric" className={field} style={{ borderRadius: "var(--r)" }} value={num} onChange={(e) => setNum(e.target.value)} placeholder="1001" /></label>

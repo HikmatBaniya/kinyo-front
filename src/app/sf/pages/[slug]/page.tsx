@@ -26,7 +26,7 @@ export default async function AddedPage({ params }: { params: Promise<{ slug: st
   const body = page.sections.filter((s) => !s.hidden);
   return (
     <>
-      <h1 className={`${headingFont()} ${headingWeight(design.tokens)} mb-8 text-4xl sm:text-5xl`} style={{ color: "var(--brand-ink)" }}>{page.title}</h1>
+      <h1 className={`${headingFont()} ${headingWeight(design.tokens)} mb-6 text-3xl sm:mb-8 sm:text-5xl`} style={{ color: "var(--brand-ink)" }}>{page.title}</h1>
       {body.map((s) => <SharedSection key={s.id} s={s} store={store} design={design} prefix={ctx.prefix} />)}
       {body.length === 0 && <p className="py-16 text-ink-500">This page is empty.</p>}
     </>

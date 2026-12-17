@@ -12,7 +12,7 @@ type P = {
 };
 
 const Empty = ({ q, prefix, narrowed }: { q?: string; prefix: string; narrowed?: boolean }) => (
-  <div className="py-24 text-center">
+  <div className="py-16 text-center sm:py-24">
     <p className="font-display text-xl font-semibold">{q ? "Nothing matches that search" : narrowed ? "Nothing matches these filters" : "Products are coming soon"}</p>
     {(q || narrowed) && <a href={`${prefix}/`} className="mt-2 inline-block text-sm font-medium underline">Show all products</a>}
   </div>
@@ -22,10 +22,10 @@ const count = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
 
 /* ------------------------------------------------------------------ grid */
 const GRID: Record<GridVariant, string> = {
-  comfortable: "grid grid-cols-2 gap-x-5 gap-y-9 md:grid-cols-3 lg:grid-cols-4",
-  airy: "grid grid-cols-2 gap-x-8 gap-y-14 md:grid-cols-3",
-  dense: "grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-5",
-  large: "grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3",
+  comfortable: "grid grid-cols-2 gap-x-3 gap-y-7 sm:gap-x-5 sm:gap-y-9 md:grid-cols-3 lg:grid-cols-4",
+  airy: "grid grid-cols-2 gap-x-4 gap-y-9 sm:gap-x-8 sm:gap-y-14 md:grid-cols-3",
+  dense: "grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-4 lg:grid-cols-5",
+  large: "grid grid-cols-1 gap-x-8 gap-y-8 sm:gap-y-12 sm:grid-cols-2 lg:grid-cols-3",
 };
 /** Boxed cards stretch to the tallest card in their row. */
 const STRETCH: Record<CardVariant, boolean> = { standard: false, editorial: false, bold: true, framed: true, overlay: false };
@@ -48,8 +48,8 @@ function TitleIntro({ products, q, design, prefix, toolbar, narrowed, total, sto
   const n = total ?? products.length;
   return (
     <>
-      <div className={`${toolbar ? "mb-4" : "mb-8"} flex flex-wrap items-end justify-between gap-2`}>
-        <h1 className={`${headingFont()} text-4xl font-bold`} style={{ color: "var(--brand-ink)" }}>{q ? `Results for “${q}”` : "All products"}</h1>
+      <div className={`${toolbar ? "mb-4" : "mb-5 sm:mb-8"} flex flex-wrap items-end justify-between gap-x-2 gap-y-1`}>
+        <h1 className={`${headingFont()} text-[1.75rem] font-bold leading-tight sm:text-4xl`} style={{ color: "var(--brand-ink)" }}>{q ? `Results for “${q}”` : "All products"}</h1>
         <p className="text-sm text-ink-500">{count(n)}{q && <> · <a href={`${prefix}/`} className="font-medium underline">Clear search</a></>}</p>
       </div>
       {toolbar}
@@ -67,24 +67,24 @@ function FeaturedIntro({ store, products, q, design, prefix, toolbar, narrowed }
   return (
     <>
       {hero && (
-        <div className="relative mb-16">
-        <a href={`${prefix}/products/${hero.slug}`} className="group grid items-center gap-8 md:grid-cols-[1.2fr_1fr]">
-          <div className="aspect-[4/5] overflow-hidden bg-ink-100 md:aspect-[5/6]">
+        <div className="relative mb-10 sm:mb-16">
+        <a href={`${prefix}/products/${hero.slug}`} className="group grid items-center gap-5 sm:gap-8 md:grid-cols-[1.2fr_1fr]">
+          <div className="-mx-4 aspect-[4/5] overflow-hidden bg-ink-100 sm:mx-0 md:aspect-[5/6]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {hero.images[0] && <img src={mediaUrl(hero.images[0])} srcSet={optimizedMediaSrcSet(hero.images[0])} sizes="(max-width: 768px) 100vw, 60vw" alt={hero.title} loading="eager" fetchPriority="high" decoding="async" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />}
           </div>
           <div className="md:pr-10">
             <p className="text-sm text-ink-500">Featured</p>
-            <h1 className={`mt-2 ${font} text-4xl leading-tight md:text-5xl`}>{hero.title}</h1>
-            <p className="tnum mt-4 text-lg">{formatPrice(Math.min(...hero.variants.map((v) => Number(v.price))), store.currency)}</p>
-            <span className="mt-6 inline-block border-b-2 pb-0.5 text-sm font-semibold" style={{ borderColor: "var(--brand-ink)", color: "var(--brand-ink)" }}>Shop this piece</span>
+            <h1 className={`mt-2 ${font} text-3xl leading-tight sm:text-4xl md:text-5xl`}>{hero.title}</h1>
+            <p className="tnum mt-2 text-lg sm:mt-4">{formatPrice(Math.min(...hero.variants.map((v) => Number(v.price))), store.currency)}</p>
+            <span className="mt-4 inline-block border-b-2 sm:mt-6 pb-0.5 text-sm font-semibold" style={{ borderColor: "var(--brand-ink)", color: "var(--brand-ink)" }}>Shop this piece</span>
           </div>
         </a>
         {/* top-left: that is the photo's corner both when it sits above the text (phone) and beside it (desktop) */}
-        <HeartButton slug={hero.slug} title={hero.title} className="absolute left-3 top-3 z-10" />
+        <HeartButton slug={hero.slug} title={hero.title} className="absolute left-0 top-3 z-10 sm:left-3" />
         </div>
       )}
-      <h2 className={`${toolbar ? "mb-5" : "mb-8"} text-center ${font} text-2xl`}>{q ? `Results for “${q}”` : "The collection"}</h2>
+      <h2 className={`${toolbar ? "mb-4 sm:mb-5" : "mb-5 sm:mb-8"} text-center ${font} text-xl sm:text-2xl`}>{q ? `Results for “${q}”` : "The collection"}</h2>
       {q && <p className="-mt-3 mb-8 text-center text-sm text-ink-500">{count(products.length)} · <a href={`${prefix}/`} className="font-medium underline">Clear search</a></p>}
       {toolbar}
       {!rest.length && !hero ? <Empty q={q} prefix={prefix} narrowed={narrowed} /> : <Grid products={rest} store={store} design={design} prefix={prefix} />}
@@ -98,8 +98,8 @@ function BlockIntro({ store, products, q, design, prefix, toolbar, narrowed, tot
   const outlined = design.tokens.frame === "outlined";
   return (
     <>
-      <div className={`mb-8 px-6 py-8 ${outlined ? "rounded-md border-2 border-ink-900" : design.tokens.frame === "soft" ? "rounded-3xl" : ""}`} style={{ background: "var(--brand)", color: "var(--on-brand)" }}>
-        <h1 className={`${headingFont()} text-4xl font-extrabold md:text-5xl`}>{q ? `Results for “${q}”` : `Everything at ${store.name}`}</h1>
+      <div className={`mb-6 px-5 py-6 sm:mb-8 sm:px-6 sm:py-8 ${outlined ? "rounded-md border-2 border-ink-900" : design.tokens.frame === "soft" ? "rounded-3xl" : ""}`} style={{ background: "var(--brand)", color: "var(--on-brand)" }}>
+        <h1 className={`${headingFont()} text-3xl font-extrabold leading-tight sm:text-4xl md:text-5xl`}>{q ? `Results for “${q}”` : `Everything at ${store.name}`}</h1>
         <p className="mt-2 opacity-80">{count(n)}{q ? <> · <a href={`${prefix}/`} className="underline">Clear search</a></> : " · pay cash when it arrives"}</p>
       </div>
       {toolbar}
@@ -149,47 +149,48 @@ export function Banner({ store, design }: { store: Store; design: Design }) {
       ? { background: "var(--brand)", color: "var(--on-brand)" } : { background: "#fff", color: "var(--brand)" };
     return (
       <div className={`flex flex-col ${center ? "items-center text-center" : "items-start"} ${tone}`}>
-        {t.banner_title && <h2 className={`max-w-3xl font-extrabold leading-[1.05] ${big ? "text-3xl sm:text-5xl lg:text-6xl" : "text-2xl sm:text-4xl"} ${headingFont()} ${serif ? "font-normal" : ""}`}
+        {t.banner_title && <h2 className={`max-w-3xl font-extrabold leading-[1.05] ${big ? "text-[1.85rem] sm:text-5xl lg:text-6xl" : "text-2xl sm:text-4xl"} ${headingFont()} ${serif ? "font-normal" : ""}`}
           style={!onPhoto && !onBrand ? { color: "var(--brand-ink)" } : undefined}>{t.banner_title}</h2>}
-        {t.banner_subtitle && <p className={`mt-3 max-w-xl text-sm sm:text-lg ${sub}`}>{t.banner_subtitle}</p>}
-        {t.banner_cta && <a href="#products" className="mt-5 w-fit rounded-full px-6 py-3 text-sm font-bold shadow-lg transition hover:scale-[1.03]" style={btn}>{t.banner_cta}</a>}
+        {t.banner_subtitle && <p className={`mt-2 max-w-xl text-sm sm:mt-3 sm:text-lg ${sub}`}>{t.banner_subtitle}</p>}
+        {t.banner_cta && <a href="#products" className="sf-tap mt-4 w-fit rounded-full px-6 py-3 text-sm font-bold shadow-lg transition hover:scale-[1.03] sm:mt-5" style={btn}>{t.banner_cta}</a>}
       </div>
     );
   };
 
   if (layout === "split") return (
-    <section className={`mb-10 grid overflow-hidden sm:grid-cols-2 ${frame}`} style={{ background: "var(--brand)", color: "var(--on-brand)" }}>
+    <section className={`mb-8 grid overflow-hidden sm:mb-10 sm:grid-cols-2 ${frame}`} style={{ background: "var(--brand)", color: "var(--on-brand)" }}>
       <div className={`relative ${height === "short" ? "aspect-[2/1] sm:aspect-auto sm:min-h-[260px]" : height === "tall" ? "aspect-[4/5] sm:aspect-auto sm:min-h-[520px]" : "aspect-[4/3] sm:aspect-auto sm:min-h-[380px]"}`}>
         {img("absolute inset-0 h-full")}
       </div>
-      {hasText && <div className={`flex flex-col justify-center p-7 sm:p-12 ${center ? "items-center" : ""}`}>{text(false, false, true)}</div>}
+      {hasText && <div className={`flex flex-col justify-center p-6 sm:p-12 ${center ? "items-center" : ""}`}>{text(false, false, true)}</div>}
       {!hasText && <div className="hidden sm:block" />}
     </section>
   );
 
   if (layout === "below") return (
-    <section className="mb-10">
+    <section className="mb-8 sm:mb-10">
       <div className={`overflow-hidden ${frame}`}>{img(BANNER_H[height])}</div>
-      {hasText && <div className={`mt-6 ${center ? "mx-auto" : ""}`}>{text(false, false)}</div>}
+      {hasText && <div className={`mt-4 sm:mt-6 ${center ? "mx-auto" : ""}`}>{text(false, false)}</div>}
     </section>
   );
 
   const full = layout === "full";
   const overlay = hasText && (
     <div className={`absolute inset-0 flex flex-col justify-end ${center ? `items-center justify-center ${shade.center}` : `sm:justify-center ${shade.left}`}`}>
-      <div className={`w-full ${full ? "mx-auto max-w-6xl px-5 py-8 sm:py-12" : "p-6 sm:p-12"}`}>{text(true)}</div>
+      <div className={`w-full ${full ? "mx-auto max-w-6xl px-5 py-7 sm:py-12" : "p-5 sm:p-12"}`}>{text(true)}</div>
     </div>
   );
   if (full) return (
     // Breaks out of the page's centred column to span the whole screen, flush under the header.
-    <section className="relative -mt-8 mb-10 ml-[calc(50%-50vw)] w-screen overflow-hidden">
+    <section className="relative -mt-5 mb-8 ml-[calc(50%-50vw)] sm:mb-10 md:-mt-8 w-screen overflow-hidden">
       {img(`h-full ${FULL_H[height]}`)}
       {overlay}
     </section>
   );
   return (
-    <section className={`relative mb-10 overflow-hidden ${frame}`}>
-      {img(BANNER_H[height])}
+    <section className={`relative mb-8 overflow-hidden sm:mb-10 ${frame}`}>
+      {/* text on a short photo needs room on a narrow screen */}
+      {img(`${BANNER_H[height]} ${hasText ? "min-h-[300px] sm:min-h-0" : ""}`)}
       {overlay}
     </section>
   );
@@ -201,9 +202,9 @@ function StatementIntro({ store, products, q, design, prefix, toolbar, narrowed,
   const plain = !q && !narrowed;
   return (
     <>
-      <div className={`${plain ? "mb-14 mt-6" : "mb-8"} text-center`}>
+      <div className={`${plain ? "mb-9 mt-3 sm:mb-14 sm:mt-6" : "mb-6 sm:mb-8"} text-center`}>
         {plain && <p className="mb-4 text-xs font-semibold uppercase tracking-[0.25em] text-ink-500">Welcome to</p>}
-        <h1 className={`${headingFont()} ${headingWeight(design.tokens)} mx-auto max-w-3xl text-5xl leading-[1.05] md:text-7xl`} style={{ color: "var(--brand-ink)" }}>{q ? `Results for “${q}”` : store.name}</h1>
+        <h1 className={`${headingFont()} ${headingWeight(design.tokens)} mx-auto max-w-3xl break-words text-[2.6rem] leading-[1.05] sm:text-5xl md:text-7xl`} style={{ color: "var(--brand-ink)" }}>{q ? `Results for “${q}”` : store.name}</h1>
         <p className="mt-4 text-sm text-ink-500">{count(n)}{q && <> · <a href={`${prefix}/`} className="font-medium underline">Clear search</a></>}</p>
       </div>
       {toolbar}
@@ -230,7 +231,7 @@ export default function Home({ page = DEFAULT_PAGES.home, ...props }: P & { page
           const Intro = INTRO[design.sections.intro];
           // room before whatever follows the list (text, gallery...), which the content sections don't add above themselves
           const more = plain && page.sections.slice(at + 1).some((n) => !n.hidden && CONTENT[n.type] && hasContent(n));
-          return <SectionFrame key={s.id} s={s}><div id="products" className={`scroll-mt-24 ${more ? "mb-12 sm:mb-16" : ""}`}><Intro {...props} design={design} /></div></SectionFrame>;
+          return <SectionFrame key={s.id} s={s}><div id="products" className={`scroll-mt-24 ${more ? "mb-10 sm:mb-16" : ""}`}><Intro {...props} design={design} /></div></SectionFrame>;
         }
         const Content = CONTENT[s.type];
         // Content sections are for browsing: like the banner, they step aside while customers search or filter.

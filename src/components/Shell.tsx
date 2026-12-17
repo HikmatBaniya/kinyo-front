@@ -32,6 +32,8 @@ const I = {
   grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   card: "M3 6h18v12H3zM3 10h18M7 15h4",
   tag: "M3 12V4h8l10 10-8 8L3 12zM7.5 8.5h.01",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  close: "M6 6l12 12M18 6L6 18",
   integrations: "M8 7h8M8 17h8M7 4v6M17 14v6M7 10a3 3 0 100 6 3 3 0 000-6zM17 8a3 3 0 100-6 3 3 0 000 6z",
 };
 const Icon = ({ d, s = 18 }: { d: string; s?: number }) => (
@@ -100,7 +102,9 @@ function Search({ storeId }: { storeId: string }) {
   const input = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState("");
   const [src, setSrc] = useState<{ orders: Order[]; products: Product[] } | null>(null);
+  const [phone, setPhone] = useState(false); // full-screen search on phones
   const base = dash(`/store/${storeId}`);
+  useEffect(() => { if (phone) input.current?.focus(); }, [phone]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -137,15 +141,21 @@ function Search({ storeId }: { storeId: string }) {
   }, [dq, src, base]);
 
   return (
-    <div ref={ref} className="relative w-full max-w-md">
+    <>
+    <button type="button" onClick={() => setPhone(true)} aria-label="Search this store" className="dash-tap grid h-10 w-10 place-items-center rounded-xl text-ink-700 md:hidden"><Icon d={I.search} s={20} /></button>
+    {phone && <button type="button" aria-label="Close search" tabIndex={-1} onClick={() => setPhone(false)} className="dialog-fade fixed inset-0 z-40 bg-ink-950/40 md:hidden" />}
+    <div ref={ref} className={phone ? "fixed inset-x-0 top-0 z-50 flex items-center gap-2 bg-ink-50 px-3 pb-3 pt-[calc(.75rem+env(safe-area-inset-top))] shadow-lg md:hidden" : "relative hidden w-full max-w-md md:block"}>
+      <div className="relative min-w-0 flex-1">
       <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400"><Icon d={I.search} s={16} /></span>
       <input ref={input} type="search" value={q} onChange={(e) => setQ(e.target.value)} onFocus={load}
         onKeyDown={(e) => { if (e.key === "Enter" && hits[0]) window.location.href = hits[0].href; }}
-        placeholder="Search orders, products, customers" aria-label="Search this store"
-        className="w-full rounded-xl border border-ink-200 bg-white py-2 pl-10 pr-10 text-sm shadow-sm placeholder:text-ink-400 focus:border-ink-900 focus:outline-none focus:ring-4 focus:ring-marigold-500/25" />
-      <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-ink-200 bg-ink-50 px-1.5 text-[11px] font-semibold text-ink-400 sm:block">/</kbd>
+        placeholder="Search orders, products, customers" aria-label="Search this store" enterKeyHint="search"
+        className="h-11 w-full rounded-xl border border-ink-200 bg-white pl-10 pr-10 text-base md:h-auto md:py-2 md:text-sm shadow-sm placeholder:text-ink-400 focus:border-ink-900 focus:outline-none focus:ring-4 focus:ring-marigold-500/25" />
+      <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-ink-200 bg-ink-50 px-1.5 text-[11px] font-semibold text-ink-400 md:block">/</kbd>
+      </div>
+      {phone && <button type="button" onClick={() => { setPhone(false); setQ(""); }} className="shrink-0 px-1 text-sm font-semibold text-ink-700">Cancel</button>}
       {open && q.trim() && (
-        <div className="absolute inset-x-0 top-full z-50 mt-2 max-h-[70vh] overflow-y-auto rounded-2xl border border-ink-200 bg-white p-1.5 shadow-2xl">
+        <div className={`absolute top-full z-50 overflow-y-auto border-ink-200 bg-white p-1.5 shadow-2xl ${phone ? "inset-x-0 max-h-[75svh] border-t" : "inset-x-0 mt-2 max-h-[70vh] rounded-2xl border"}`}>
           {!src ? <p className="px-3 py-6 text-center text-sm text-ink-500">Searching…</p>
             : !hits.length ? <p className="px-3 py-6 text-center text-sm text-ink-500">Nothing matches “{q}”</p>
             : hits.map((h, i) => (
@@ -157,6 +167,7 @@ function Search({ storeId }: { storeId: string }) {
         </div>
       )}
     </div>
+    </>
   );
 }
 
@@ -172,12 +183,12 @@ function Bell({ storeId, count }: { storeId: string; count: number }) {
   return (
     <div ref={ref} className="relative">
       <button onClick={toggle} aria-label={`${count} new orders`} aria-expanded={open}
-        className="relative grid h-10 w-10 place-items-center rounded-xl border border-ink-200 bg-white text-ink-700 shadow-sm transition hover:border-ink-300 hover:text-ink-900">
+        className="dash-tap relative grid h-10 w-10 place-items-center rounded-xl border border-ink-200 bg-white text-ink-700 shadow-sm transition hover:border-ink-300 hover:text-ink-900">
         <Icon d={I.bell} s={18} />
         {count > 0 && <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-marigold-500 px-1 text-[11px] font-extrabold text-ink-950 ring-2 ring-ink-50">{count > 9 ? "9+" : count}</span>}
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-2xl">
+        <div className="fixed inset-x-3 top-[calc(4.25rem+env(safe-area-inset-top))] z-50 overflow-hidden rounded-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 border border-ink-200 bg-white shadow-2xl">
           <div className="flex items-center justify-between border-b border-ink-100 px-4 py-3">
             <p className="font-display font-bold">New orders</p>
             <span className="rounded-full bg-marigold-100 px-2 py-0.5 text-xs font-bold text-marigold-600">{count} waiting</span>
@@ -278,6 +289,21 @@ export default function Shell({ children, storeId, path, title }: { children: Re
   const is = (seg: string) => inStore && here.endsWith(seg);
   const pageName = title ?? (is("/orders") ? "Orders" : is("/analytics") ? "Analytics" : is("/products") ? "Products" : is("/categories") ? "Categories" : is("/coupons") ? "Coupons" : is("/customers") ? "Customers" : is("/team") ? "Team" : is("/brand") ? "Brand and theme" : is("/integrations") ? "Integrations" : is("/settings") ? "Settings" : is("/billing") ? "Billing" : storeId ? "Home" : here === "/admin" ? "Platform overview" : here === "/admin/stores" ? "Platform stores" : here === "/admin/plans" ? "Plans" : here === "/admin/payments" ? "Payments" : here === "/admin/users" ? "Users" : here === "/admin/activity" ? "Activity" : here === "/admin/settings" ? "Platform settings" : here === "/profile" ? "Profile" : "All stores");
 
+  // Phones and tablets: the most used pages as a bottom tab bar; "More" opens the full menu.
+  type Tab = { label: string; icon: keyof typeof I; on: boolean; href: string; badge?: number } | { label: string; on: boolean };
+  const mainTabs: Tab[] = platformView ? [
+    { label: "Overview", icon: "chart", href: dash("/admin"), on: here === "/admin" },
+    { label: "Stores", icon: "stores", href: dash("/admin/stores"), on: here === "/admin/stores", badge: pendingStores },
+    { label: "Users", icon: "team", href: dash("/admin/users"), on: here === "/admin/users" },
+    { label: "Payments", icon: "card", href: dash("/admin/payments"), on: here === "/admin/payments" },
+  ] : navId ? [
+    { label: "Home", icon: "home", href: base, on: inStore && here === base },
+    { label: "Orders", icon: "orders", href: `${base}/orders`, on: is("/orders"), badge: ov?.pending_orders },
+    { label: "Products", icon: "box", href: `${base}/products`, on: is("/products") },
+    { label: "Customers", icon: "customers", href: `${base}/customers`, on: is("/customers") },
+  ] : [];
+  const tabs: Tab[] = mainTabs.length ? [...mainTabs, { label: "More", on: open || !mainTabs.some((t) => t.on) }] : [];
+
   // First visit with no store yet: a menu with nothing in it only distracts, so show a slim top bar
   // and give the onboarding the full width. The sidebar appears once the first store exists.
   if (stores?.length === 0 && here === "/" && !user.is_platform_admin) {
@@ -304,8 +330,8 @@ export default function Shell({ children, storeId, path, title }: { children: Re
 
   return (
     <div className="min-h-screen lg:flex lg:h-screen lg:overflow-hidden">
-      {open && <button aria-label="Close menu" onClick={() => setOpen(false)} className="fixed inset-0 z-30 bg-ink-950/40 lg:hidden" />}
-      <aside className={`fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col bg-ink-900 shadow-xl transition-transform duration-200 motion-reduce:transition-none lg:relative lg:z-auto lg:h-full lg:w-[256px] lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? "translate-x-0" : "invisible -translate-x-full lg:visible"}`}>
+      {open && <button aria-label="Close menu" onClick={() => setOpen(false)} className="dialog-fade fixed inset-0 z-30 bg-ink-950/40 lg:hidden" />}
+      <aside className={`fixed inset-y-0 left-0 z-40 flex w-72 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] lg:pb-0 lg:pt-0 max-w-[85vw] flex-col bg-ink-900 shadow-xl transition-transform duration-200 motion-reduce:transition-none lg:relative lg:z-auto lg:h-full lg:w-[256px] lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? "translate-x-0" : "invisible -translate-x-full lg:visible"}`}>
         <div className="relative flex h-16 items-center px-5"><a href={dash("/")}><Logo light /></a></div>
         <nav onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }} className="dashboard-scrollbar relative flex-1 overflow-y-auto px-3 pb-4">
           {platformView ? (
@@ -361,9 +387,14 @@ export default function Shell({ children, storeId, path, title }: { children: Re
       </aside>
 
       <div key={pathname} className="relative min-w-0 lg:h-full lg:flex-1 lg:overflow-y-auto">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-ink-200/70 bg-ink-50 px-4 sm:px-5 lg:px-8">
-          <button className="rounded-md p-1.5 text-ink-700 hover:bg-ink-100 lg:hidden" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}><Icon d={I.menu} s={22} /></button>
-          <p className="hidden shrink-0 font-display text-lg font-bold md:block">{pageName}</p>
+        <header className="sticky top-0 z-20 border-b border-ink-200/70 bg-ink-50/90 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:bg-ink-50 lg:backdrop-blur-none">
+          <div className="flex h-14 items-center gap-2 px-4 sm:gap-3 sm:px-5 md:h-16 lg:px-8">
+          {/* phones: the store (or Kinyo) mark opens the menu, next to the page name */}
+          <button className="dash-tap -ml-1 flex min-w-0 items-center gap-2.5 rounded-xl p-1 lg:hidden" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}>
+            {platformView || !navId ? <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-ink-900 text-white"><Icon d={I.menu} s={17} /></span> : <StoreMark store={store ?? stores?.find((s) => s.id === navId)} />}
+            <span className="truncate font-display text-[17px] font-bold">{pageName}</span>
+          </button>
+          <p className="hidden shrink-0 font-display text-lg font-bold lg:block">{pageName}</p>
           <div className="flex flex-1 justify-end gap-2 md:justify-center">{navId && !platformView && <Search storeId={navId} />}</div>
           <div className="flex shrink-0 items-center gap-2">
             {navId && !platformView && <Bell storeId={navId} count={ov?.pending_orders ?? 0} />}
@@ -371,10 +402,36 @@ export default function Shell({ children, storeId, path, title }: { children: Re
               <a href={storefrontUrl(store.slug)} target="_blank" rel="noreferrer" title="View storefront" className="hidden h-10 items-center gap-2 rounded-xl border border-ink-200 bg-white px-3.5 text-sm font-semibold shadow-sm transition hover:border-ink-300 hover:shadow sm:inline-flex"><span className="pulse-dot h-1.5 w-1.5 rounded-full bg-leaf-600" /><span className="hidden xl:inline">View storefront</span><Icon d={I.ext} s={14} /></a>
             )}
           </div>
+          </div>
         </header>
-        <main className="relative px-4 py-6 sm:px-5 sm:py-8 lg:px-8"><div className="mx-auto max-w-6xl">{banner}{children}</div></main>
+        <main className="relative px-4 py-5 sm:px-5 sm:py-8 lg:px-8"><div className="mx-auto max-w-6xl">{banner}{children}</div></main>
+        {tabs.length > 0 && <div aria-hidden className="dash-tabbar-space lg:hidden" />}
         <CreateStoreDialog />
       </div>
+      {tabs.length > 0 && (
+        <nav aria-label="Quick menu" className="dash-tabbar fixed inset-x-0 bottom-0 z-[25] border-t border-ink-200/80 bg-white/95 backdrop-blur-xl lg:hidden">
+          <ul className="mx-auto grid max-w-lg grid-cols-5">
+            {tabs.map((t) => (
+              <li key={t.label}>
+                {"href" in t ? (
+                  <Link href={t.href} prefetch aria-current={t.on ? "page" : undefined} className={`dash-tap relative flex h-14 flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold ${t.on ? "text-ink-900" : "text-ink-400"}`}>
+                    {t.on && <span aria-hidden className="absolute top-0 h-[3px] w-8 rounded-b-full bg-marigold-500" />}
+                    <span className={`relative grid h-7 w-12 place-items-center rounded-full transition-colors ${t.on ? "bg-marigold-100 text-ink-900" : ""}`}>
+                      <Icon d={I[t.icon]} s={20} />
+                      {!!t.badge && <span className="absolute -right-0.5 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-marigold-500 px-1 text-[10px] font-extrabold text-ink-950 ring-2 ring-white">{t.badge > 99 ? "99+" : t.badge}</span>}
+                    </span>
+                    {t.label}
+                  </Link>
+                ) : (
+                  <button type="button" onClick={() => setOpen(true)} aria-expanded={open} className={`dash-tap flex h-14 w-full flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold ${t.on ? "text-ink-900" : "text-ink-400"}`}>
+                    <span className={`grid h-7 w-12 place-items-center rounded-full ${t.on ? "bg-marigold-100" : ""}`}><Icon d={I.grid} s={20} /></span>{t.label}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
     </div>
   );
 }

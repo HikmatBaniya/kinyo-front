@@ -49,7 +49,7 @@ export function HeartButton({ slug, title, className = "" }: { slug: string; tit
   return (
     <button type="button" aria-pressed={on} aria-label={on ? `Remove ${title} from wishlist` : `Save ${title} to wishlist`} title={on ? "Remove from wishlist" : "Save to wishlist"}
       onClick={() => toggle(slug)}
-      className={`grid h-9 w-9 place-items-center rounded-full bg-white/90 shadow-sm backdrop-blur transition hover:scale-110 hover:bg-white active:scale-95 ${on ? "text-magenta-600" : "text-ink-700"} ${className}`}>
+      className={`grid h-8 w-8 place-items-center sm:h-9 sm:w-9 rounded-full bg-white/90 shadow-sm backdrop-blur transition hover:scale-110 hover:bg-white active:scale-95 ${on ? "text-magenta-600" : "text-ink-700"} ${className}`}>
       <HeartIcon filled={on} />
     </button>
   );

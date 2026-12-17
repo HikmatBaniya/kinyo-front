@@ -183,9 +183,9 @@ function DeleteDialog({ store, onClose }: { store: MyStore; onClose: () => void 
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[110] grid place-items-center p-4" role="alertdialog" aria-modal="true" aria-labelledby="del-title">
+    <div className="fixed inset-0 z-[110] flex items-end justify-center sm:items-center sm:p-4" role="alertdialog" aria-modal="true" aria-labelledby="del-title">
       <div className="dialog-fade absolute inset-0 bg-ink-950/50" onClick={() => !busy && onClose()} />
-      <form onSubmit={del} className="dialog-pop relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+      <form onSubmit={del} className="dialog-pop dash-sheet relative max-h-[92svh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-6 sm:rounded-2xl shadow-2xl">
         <h3 id="del-title" className="text-lg font-bold">Delete {store.name}?</h3>
         <p className="mt-1.5 text-sm text-ink-500">This permanently deletes the storefront and everything in it: products, orders, customers, team members and photos. Customers will no longer be able to visit it.</p>
         <label className="mt-5 block text-sm">

@@ -6,7 +6,7 @@ import { usePrefix } from "@/components/storefront/StorePrefix";
 import { PageLoading, Spinner } from "@/components/ui";
 import CouponBox from "@/components/storefront/CouponBox";
 
-const field = "w-full border border-ink-200 bg-surface px-3 py-2.5 focus:border-ink-700 focus:outline-none focus:ring-2 focus:ring-marigold-500/40";
+const field = "w-full border border-ink-200 bg-surface px-3 py-3 sm:py-2.5 focus:border-ink-700 focus:outline-none focus:ring-2 focus:ring-marigold-500/40";
 
 export default function Checkout() {
   const { cart, clear, refresh } = useCart();
@@ -21,7 +21,7 @@ export default function Checkout() {
   useEffect(() => { sf<{ payment_mode?: "cod" | "khalti" | "both" }>("/store").then((r) => { if (r.ok) { setStore(r.data); if (r.data.payment_mode === "khalti") setPaymentMethod("khalti"); } }); }, []);
 
   if (!cart) return <PageLoading />;
-  if (!cart.lines.length) return <div className="py-24 text-center"><p className="text-xl font-semibold">Your cart is empty</p><a href={`${prefix}/`} className="mt-3 inline-block underline">Back to the store</a></div>;
+  if (!cart.lines.length) return <div className="py-16 text-center sm:py-24"><p className="text-xl font-semibold">Your cart is empty</p><a href={`${prefix}/`} className="mt-3 inline-block underline">Back to the store</a></div>;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault(); if (lock.current) return; lock.current = true; setBusy(true); setErr("");
@@ -45,11 +45,11 @@ export default function Checkout() {
   }
 
   const R = { borderRadius: "var(--r)" };
-  const card = "border border-ink-200 bg-surface p-5 sm:p-6";
+  const card = "border border-ink-200 bg-surface p-4 sm:p-6";
   const label = "mb-1.5 block text-sm font-medium";
   const opt = <span className="font-normal text-ink-500">(optional)</span>;
   const step = (n: number, title: string, sub?: string) => (
-    <div className="mb-5 flex items-start gap-3">
+    <div className="mb-4 flex items-start gap-3 sm:mb-5">
       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold" style={{ background: "var(--brand)", color: "var(--on-brand)" }}>{n}</span>
       <div><h2 className="text-lg font-semibold leading-7">{title}</h2>{sub && <p className="text-sm text-ink-500">{sub}</p>}</div>
     </div>
@@ -63,12 +63,12 @@ export default function Checkout() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <div className="mb-8">
+      <div className="mb-5 sm:mb-8">
         <a href={`${prefix}/cart`} className="text-sm text-ink-500 hover:underline">← Back to cart</a>
-        <h1 className="mt-2 text-3xl font-bold">Checkout</h1>
+        <h1 className="mt-1 text-2xl font-bold sm:mt-2 sm:text-3xl">Checkout</h1>
       </div>
       <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-8">
-        <form id="checkout" onSubmit={submit} className="space-y-6">
+        <form id="checkout" onSubmit={submit} className="space-y-4 sm:space-y-6">
           {err && <p role="alert" className="bg-magenta-100 px-4 py-3 text-sm text-magenta-600" style={R}>{err} {(err.includes("no longer available") || err.includes("Remove the code")) && <a href={`${prefix}/cart`} className="font-semibold underline">Review your cart</a>}</p>}
           <section className={card} style={R}>
             {step(1, "Contact", "We'll use this to confirm your order.")}
@@ -118,7 +118,11 @@ export default function Checkout() {
             <div className="flex justify-between"><dt className="text-ink-500">Delivery</dt><dd>{Number(cart.shipping) === 0 ? "Free" : formatPrice(cart.shipping)}</dd></div>
             <div className="flex justify-between border-t border-ink-100 pt-3 text-lg font-bold"><dt>Total</dt><dd>{formatPrice(cart.total)}</dd></div>
           </dl>
-          <button form="checkout" disabled={busy} aria-busy={busy} className="mt-5 flex w-full items-center justify-center gap-2 py-3.5 font-semibold shadow-sm transition hover:brightness-110 disabled:opacity-70" style={{ background: "var(--brand)", color: "var(--on-brand)", borderRadius: "var(--btn-r)" }}>{busy ? <><Spinner />Placing your order…</> : paymentMethod === "khalti" ? `Pay ${formatPrice(cart.total)}` : `Place order · ${formatPrice(cart.total)}`}</button>
+          <div aria-hidden className="sf-actionbar-space lg:hidden" />
+          <div className="sf-actionbar fixed inset-x-0 bottom-0 z-40 border-t border-ink-100 bg-surface/95 px-4 pt-3 backdrop-blur-xl md:!pb-3 lg:hidden">
+            <button form="checkout" disabled={busy} aria-busy={busy} className="sf-tap flex h-12 w-full items-center justify-center gap-2 font-semibold disabled:opacity-70" style={{ background: "var(--brand)", color: "var(--on-brand)", borderRadius: "var(--btn-r)" }}>{busy ? <><Spinner />Placing your order…</> : paymentMethod === "khalti" ? `Pay ${formatPrice(cart.total)}` : `Place order · ${formatPrice(cart.total)}`}</button>
+          </div>
+          <button form="checkout" disabled={busy} aria-busy={busy} className="mt-5 hidden w-full lg:flex items-center justify-center gap-2 py-3.5 font-semibold shadow-sm transition hover:brightness-110 disabled:opacity-70" style={{ background: "var(--brand)", color: "var(--on-brand)", borderRadius: "var(--btn-r)" }}>{busy ? <><Spinner />Placing your order…</> : paymentMethod === "khalti" ? `Pay ${formatPrice(cart.total)}` : `Place order · ${formatPrice(cart.total)}`}</button>
           <p className="mt-3 text-center text-xs text-ink-500">{paymentMethod === "cod" ? "No payment now — pay when it arrives." : "You'll be redirected to Khalti to pay."}</p>
         </aside>
       </div>

@@ -75,7 +75,7 @@ export default function FilterBar({ settings, facets, currency, shape }: { setti
   const anyFilter = show.category || show.price || show.stock || show.sale;
 
   return (
-    <div className="mb-8">
+    <div className="mb-5 md:mb-8">
       {/* desktop */}
       <div className="hidden flex-wrap items-center gap-2 md:flex">
         {controls(false)}
@@ -93,12 +93,12 @@ export default function FilterBar({ settings, facets, currency, shape }: { setti
       </div>
       {sheet && (
         <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Filters">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setSheet(false)} />
-          <div className="absolute inset-x-0 bottom-0 max-h-[80vh] overflow-y-auto rounded-t-3xl bg-surface p-5 pb-8 shadow-2xl">
+          <div className="dialog-fade absolute inset-0 bg-black/40" onClick={() => setSheet(false)} />
+          <div className="absolute inset-x-0 bottom-0 max-h-[80vh] overflow-y-auto rounded-t-3xl bg-surface p-5 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-2xl drawer-up">
             <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-ink-200" />
             <div className="mb-4 flex items-center justify-between">
               <p className="text-lg font-bold">Filters</p>
-              <button type="button" onClick={() => setSheet(false)} className="text-sm font-semibold text-ink-500">Done</button>
+              <button type="button" onClick={() => setSheet(false)} className="rounded-full px-4 py-1.5 text-sm font-semibold" style={{ background: "var(--brand)", color: "var(--on-brand)" }}>Done</button>
             </div>
             <div className="flex flex-col items-stretch gap-3">{controls(true)}</div>
             <p className="mt-5 text-center text-sm text-ink-500">{facets.total} of {facets.total_all} products</p>
