@@ -10,7 +10,7 @@ import { useToasts } from "@/components/list";
 import { useConfirm } from "@/components/ConfirmDialog";
 
 type Available = { catalogue: Catalogue; plans: Omit<Plan, "stores" | "is_active" | "sort">[] };
-type PaymentOptions = { payments_enabled: boolean; can_manage_payments: boolean; providers: { khalti: boolean; esewa: boolean } };
+type PaymentOptions = { payments_enabled: boolean; can_manage_payments: boolean; providers: { khalti: boolean; esewa: boolean }; esewa_status?: "ok" | "disabled" | "unreachable" };
 type Payment = { id: string; provider: string; status: string; plan_name: string; amount: number; currency: string; provider_ref: string | null; manual_note: string | null; subscription_end: string | null; expires_at: string | null; failure_reason: string | null; created_at: string | null };
 
 export default function Billing() {
@@ -164,7 +164,9 @@ export default function Billing() {
                   <span className="grid h-6 w-6 place-items-center rounded-md bg-[#60bb46] text-xs font-extrabold text-white">e</span> eSewa
                 </button>
               </div> : null}
-              {paymentOptions?.can_manage_payments && paymentOptions.payments_enabled && !paymentOptions.providers.esewa && <p className="mt-2 text-xs text-ink-500">eSewa is temporarily unavailable. Please try again later or pay with Khalti.</p>}
+              {paymentOptions?.can_manage_payments && paymentOptions.payments_enabled && !paymentOptions.providers.esewa && (paymentOptions.esewa_status === "unreachable"
+                ? <p role="status" className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">eSewa&apos;s payment server isn&apos;t responding right now, so we can&apos;t open eSewa checkout. This is on eSewa&apos;s side and usually clears within a few minutes. Refresh to try again, or pay with Khalti now.</p>
+                : <p className="mt-2 text-xs text-ink-500">eSewa payments aren&apos;t available for this plan right now. Please pay with Khalti.</p>)}
               {paymentOptions && !paymentOptions.can_manage_payments && <p className="mt-3 text-sm text-ink-500">Only the store owner can start or manage subscription payments.</p>}
             </div>
             <div className="rounded-xl bg-marigold-100/70 p-4 text-sm md:max-w-xs">
