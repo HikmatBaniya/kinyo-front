@@ -88,9 +88,9 @@ export const Badge = ({ v, children }: { v: string; children?: React.ReactNode }
 
 export function PageHeader({ title, children, sub }: { title: string; sub?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <h1 className="text-2xl font-bold leading-tight">{title}</h1>
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-6 sm:gap-4">
+      <div className="min-w-0">
+        <h1 className="text-[1.4rem] font-bold leading-tight sm:text-2xl">{title}</h1>
         {sub && <p className="mt-1 text-sm text-ink-500">{sub}</p>}
       </div>
       {children}
@@ -172,7 +172,7 @@ export function StatTiles({ stats, cols = 4 }: { stats: Stat[]; cols?: 3 | 4 | 5
 /** Friendly empty state with an icon and optional action. */
 export function Empty({ icon = "sparkle", title, text, children }: { icon?: keyof typeof icons; title: string; text?: string; children?: React.ReactNode }) {
   return (
-    <div className="px-6 py-14 text-center">
+    <div className="px-5 py-10 text-center sm:px-6 sm:py-14">
       <span className="relative mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-marigold-100 text-marigold-600">
         <Ico d={icons[icon]} s={24} />
         <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-marigold-500 ring-4 ring-white" />
@@ -190,7 +190,7 @@ export function Pills<T extends string | number>({ value, onChange, options, lab
     <div role="tablist" aria-label={label} className="inline-flex flex-wrap gap-1 rounded-2xl border border-ink-200 bg-white p-1">
       {options.map((o) => (
         <button key={String(o.v)} role="tab" aria-selected={value === o.v} onClick={() => onChange(o.v)}
-          className={`rounded-xl px-3.5 py-1.5 text-sm font-semibold transition-colors ${value === o.v ? "bg-ink-900 text-white shadow-sm" : "text-ink-600 hover:bg-ink-50 hover:text-ink-900"}`}>
+          className={`dash-tap rounded-xl px-3.5 py-1.5 text-sm font-semibold transition-colors ${value === o.v ? "bg-ink-900 text-white shadow-sm" : "text-ink-600 hover:bg-ink-50 hover:text-ink-900"}`}>
           {o.label}
         </button>
       ))}

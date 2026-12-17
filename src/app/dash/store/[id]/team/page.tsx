@@ -298,10 +298,10 @@ function AddMember({ storeId, onClose, onDone, onCopy }: { storeId: string; onCl
 
   const inv = invited?.invitation;
   return createPortal(
-    <div className="fixed inset-0 z-[100] grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="add-title">
+    <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="add-title">
       <div className="dialog-fade absolute inset-0 bg-ink-950/50" onClick={() => !busy && onClose()} />
       {inv ? (
-        <div className="dialog-pop relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+        <div className="dialog-pop dash-sheet relative max-h-[92svh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-6 sm:rounded-2xl shadow-2xl">
           <span className={`grid h-11 w-11 place-items-center rounded-full ${invited.email_sent ? "bg-leaf-100 text-leaf-700" : "bg-marigold-100 text-ink-900"}`} aria-hidden>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></svg>
           </span>
@@ -324,7 +324,7 @@ function AddMember({ storeId, onClose, onDone, onCopy }: { storeId: string; onCl
           </div>
         </div>
       ) : (
-      <form onSubmit={submit} className="dialog-pop relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+      <form onSubmit={submit} className="dialog-pop dash-sheet relative max-h-[92svh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-6 sm:rounded-2xl shadow-2xl">
         <h2 id="add-title" className="text-lg font-bold">Add a team member</h2>
         <p className="mt-1 text-sm text-ink-500">Already on Kinyo? They&apos;re added right away. Not yet? We email them an invite. No account needed beforehand.</p>
         <label className="mt-5 block">
@@ -363,9 +363,9 @@ function Confirm({ title, text, action, danger, run, onClose, onError }: Confirm
     return () => window.removeEventListener("keydown", k);
   }, [busy, onClose]);
   return createPortal(
-    <div className="fixed inset-0 z-[110] grid place-items-center p-4" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div className="fixed inset-0 z-[110] flex items-end justify-center sm:items-center sm:p-4" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
       <div className="dialog-fade absolute inset-0 bg-ink-950/50" onClick={() => !busy && onClose()} />
-      <div className="dialog-pop relative w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+      <div className="dialog-pop dash-sheet relative max-h-[92svh] w-full max-w-sm overflow-y-auto rounded-t-3xl bg-white p-6 sm:rounded-2xl shadow-2xl">
         <h3 id="confirm-title" className="text-lg font-bold">{title}</h3>
         <p className="mt-1.5 text-sm text-ink-500">{text}</p>
         <div className="mt-5 flex justify-end gap-2">

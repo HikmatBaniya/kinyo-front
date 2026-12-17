@@ -642,9 +642,9 @@ function Confirm({ title, text, action, danger, run, onClose, onError }: Confirm
     return () => window.removeEventListener("keydown", k, true);
   }, [busy, onClose]);
   return createPortal(
-    <div className="fixed inset-0 z-[110] grid place-items-center p-4" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div className="fixed inset-0 z-[110] flex items-end justify-center sm:items-center sm:p-4" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
       <div className="dialog-fade absolute inset-0 bg-ink-950/50" onClick={() => !busy && onClose()} />
-      <div className="dialog-pop relative w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+      <div className="dialog-pop dash-sheet relative max-h-[92svh] w-full max-w-sm overflow-y-auto rounded-t-3xl bg-white p-6 sm:rounded-2xl shadow-2xl">
         <h3 id="confirm-title" className="font-display text-lg font-bold">{title}</h3>
         <p className="mt-1.5 text-sm text-ink-500">{text}</p>
         <div className="mt-5 flex justify-end gap-2">

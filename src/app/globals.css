@@ -196,3 +196,19 @@ details[open] .faq-plus { transform: rotate(45deg); }
 .drawer-up { animation: drawer-up .3s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes drawer-up { from { transform: translateY(100%); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .drawer-up { animation: none; } }
+
+/* ---------- dashboard on phones: app-like shell ---------- */
+.dash-tabbar { padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -8px 24px -16px rgba(20,24,58,.25); -webkit-tap-highlight-color: transparent; }
+.dash-tabbar-space { height: calc(3.5rem + env(safe-area-inset-bottom)); }
+.dash-tap { -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform .15s ease, background-color .15s ease, color .15s ease; }
+.dash-tap:active { transform: scale(.94); }
+.dash-sheet { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+@media (min-width: 640px) { .dash-sheet { padding-bottom: 1.5rem; } }
+@media (max-width: 639px) {
+  .dash-sheet, .dialog-pop.rounded-t-3xl { animation: drawer-up .3s cubic-bezier(.2,.8,.2,1) both; }
+}
+@media (max-width: 767px) {
+  /* iOS zooms into any field under 16px: keep dashboard fields at 16px on phones (the storefront has its own rule) */
+  main input:not([type=checkbox]):not([type=radio]), main select, main textarea, [role=dialog] input:not([type=checkbox]):not([type=radio]), [role=dialog] select, [role=dialog] textarea { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .dash-tap:active { transform: none; } .dash-sheet, .dialog-pop.rounded-t-3xl { animation: none; } }
