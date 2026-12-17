@@ -13,8 +13,8 @@ const SMALL_FRAME = { soft: "rounded-2xl", sharp: "rounded-none", outlined: "rou
 
 const TONE: Record<Tone, { box: string; style?: React.CSSProperties; muted: string }> = {
   plain: { box: "", muted: "text-ink-600" },
-  soft: { box: "px-6 py-10 sm:px-12 sm:py-14", style: { background: "color-mix(in srgb, var(--brand) 7%, transparent)" }, muted: "text-ink-600" },
-  brand: { box: "px-6 py-10 sm:px-12 sm:py-14", style: { background: "var(--brand)", color: "var(--on-brand)" }, muted: "opacity-85" },
+  soft: { box: "px-5 py-8 sm:px-12 sm:py-14", style: { background: "color-mix(in srgb, var(--brand) 7%, transparent)" }, muted: "text-ink-600" },
+  brand: { box: "px-5 py-8 sm:px-12 sm:py-14", style: { background: "var(--brand)", color: "var(--on-brand)" }, muted: "opacity-85" },
 };
 
 /** Internal links get the store's path prefix; outside links open in a new tab. */
@@ -26,7 +26,7 @@ const external = (link: string) => /^https:\/\//.test(link);
 function Heading({ text, design, center, onBrand, small }: { text?: string | null; design: Design; center?: boolean; onBrand?: boolean; small?: boolean }) {
   if (!text) return null;
   return (
-    <h2 className={`${headingFont()} ${headingWeight(design.tokens)} ${small ? "text-2xl sm:text-3xl" : "text-3xl sm:text-4xl"} leading-tight ${center ? "text-center" : ""}`}
+    <h2 className={`${headingFont()} ${headingWeight(design.tokens)} ${small ? "text-xl sm:text-3xl" : "text-2xl sm:text-4xl"} leading-tight ${center ? "text-center" : ""}`}
       style={onBrand || design.tokens.scheme === "dark" ? undefined : { color: "var(--brand-ink)" }}>{text}</h2>
   );
 }
@@ -51,7 +51,7 @@ function Button({ label, link, prefix, onBrand }: { label?: string | null; link?
 
 function Shell({ tone = "plain", design, children, className = "" }: { tone?: Tone | null; design: Design; children: React.ReactNode; className?: string }) {
   const t = TONE[tone ?? "plain"];
-  return <section className={`mb-12 sm:mb-16 ${t.box} ${tone && tone !== "plain" ? FRAME[design.tokens.frame] : ""} ${className}`} style={t.style}>{children}</section>;
+  return <section className={`mb-10 sm:mb-16 ${t.box} ${tone && tone !== "plain" ? FRAME[design.tokens.frame] : ""} ${className}`} style={t.style}>{children}</section>;
 }
 
 /* ---------------------------------------------------------------- sections */
@@ -80,7 +80,7 @@ export function ImageText({ s, design, prefix }: Props<"image_text">) {
   const brand = o.tone === "brand";
   return (
     <Shell tone={o.tone} design={design}>
-      <div className="grid items-center gap-8 md:grid-cols-2 md:gap-12">
+      <div className="grid items-center gap-5 sm:gap-8 md:grid-cols-2 md:gap-12">
         {o.image_url && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={mediaUrl(o.image_url)} srcSet={optimizedMediaSrcSet(o.image_url)} sizes="(max-width: 768px) 100vw, 50vw" alt={o.heading ?? ""} loading="lazy" decoding="async"

@@ -41,7 +41,7 @@ export default function WishlistView({ design, currency, prefix }: { design: Des
   return (
     <div>
       <div className="mb-8 flex flex-wrap items-end justify-between gap-2">
-        <h1 className={`${headingFont()} text-4xl font-bold`} style={{ color: "var(--brand-ink)" }}>Your wishlist</h1>
+        <h1 className={`${headingFont()} text-[1.75rem] font-bold sm:text-4xl`} style={{ color: "var(--brand-ink)" }}>Your wishlist</h1>
         {!!list.length && <p className="text-sm text-ink-500">{list.length} {list.length === 1 ? "item" : "items"}</p>}
       </div>
       {gone > 0 && <p role="status" className="mb-6 border border-ink-200 bg-ink-50 px-4 py-3 text-sm text-ink-600" style={{ borderRadius: "var(--r)" }}>{gone === 1 ? "1 saved item is" : `${gone} saved items are`} no longer sold here and was removed.</p>}

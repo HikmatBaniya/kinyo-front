@@ -62,7 +62,7 @@ export default function OrderPage() {
     <div className="mx-auto max-w-2xl">
       {fresh && <div className="mb-8 bg-leaf-100 p-5" style={{ borderRadius: "var(--r)" }}><p className="font-display text-2xl font-bold text-leaf-600">Order placed. Thank you, {order.customer_name.split(" ")[0]}.</p>
         <p className="mt-1 text-sm text-ink-700">Your order number is <b>#{order.number}</b>. Save it, with your phone number, to check progress here any time.</p></div>}
-      <h1 className="text-3xl font-bold">Order #{order.number}</h1>
+      <h1 className="text-2xl font-bold sm:text-3xl">Order #{order.number}</h1>
       {paymentReturn === "success" && order.payment_status === "paid" && <p className="mt-3 rounded-xl bg-leaf-100 px-4 py-3 text-sm text-leaf-600">Khalti payment verified successfully.</p>}
       {paymentReturn === "cancelled" && order.payment_status !== "paid" && <div className="mt-3 rounded-xl border border-marigold-500/20 bg-marigold-100 px-4 py-3 text-sm text-ink-800"><p className="font-semibold">Payment cancelled. Your order is still saved.</p><p className="mt-1">Nothing was charged. You can try Khalti again below or contact the store.</p></div>}
       {cancelled ? <p className="mt-4 bg-magenta-100 px-4 py-3 text-magenta-600" style={{ borderRadius: "var(--r)" }}>This order was cancelled.</p> : (

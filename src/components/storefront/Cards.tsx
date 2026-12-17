@@ -17,7 +17,7 @@ type CardProps = { p: StorefrontCardProduct; design: Design; currency: string; p
 
 /** The heart floats over the photo's top-right corner; it is a sibling of the card link, never inside it. */
 export default function ProductCard(props: CardProps) {
-  const inset = props.design.sections.card === "framed" ? "right-5 top-5" : "right-2 top-2";
+  const inset = props.design.sections.card === "framed" ? "right-3.5 top-3.5 sm:right-5 sm:top-5" : "right-2 top-2";
   return (
     <div className="relative h-full">
       <CardBody {...props} />
@@ -42,7 +42,7 @@ function CardBody({ p, design, currency, prefix = "", priority = false }: CardPr
     return (
       <a href={href} className="group block text-center">
         <div className={`relative ${shape} overflow-hidden bg-ink-100`}>{img}{s.soldOut && <span className="absolute inset-x-0 bottom-0 bg-surface/90 py-1.5 text-xs font-medium">Sold out</span>}</div>
-        <h2 className={`mt-4 ${font} text-lg`}>{p.title}</h2>
+        <h2 className={`mt-2.5 ${font} text-base sm:mt-4 sm:text-lg`}>{p.title}</h2>
         <p className="tnum text-sm text-ink-500">{price}</p>
       </a>
     );
@@ -54,9 +54,9 @@ function CardBody({ p, design, currency, prefix = "", priority = false }: CardPr
           <span className="tnum absolute bottom-0 left-0 px-3 py-1 text-sm font-extrabold" style={{ background: "var(--accent)", color: "var(--on-accent)" }}>{price}</span>
           {s.soldOut && <span className="absolute left-2 top-2 rounded bg-ink-900 px-2 py-0.5 text-xs font-bold text-surface">SOLD OUT</span>}
         </a>
-        <div className="flex flex-1 flex-col justify-between gap-2 p-3">
-          <h2 className={`line-clamp-2 ${font} font-bold leading-snug`}>{p.title}</h2>
-          {p.variants.length === 1 && !s.soldOut ? <QuickAdd variantId={p.variants[0].id} /> : <a href={href} className="border-2 border-ink-900 py-1.5 text-center text-sm font-bold hover:bg-ink-100" style={{ borderRadius: "var(--btn-r)" }}>{s.soldOut ? "Details" : "Choose option"}</a>}
+        <div className="flex flex-1 flex-col justify-between gap-2 p-2.5 sm:p-3">
+          <h2 className={`line-clamp-2 ${font} text-sm font-bold leading-snug sm:text-base`}>{p.title}</h2>
+          {p.variants.length === 1 && !s.soldOut ? <QuickAdd variantId={p.variants[0].id} /> : <a href={href} className="border-2 border-ink-900 py-2 text-center text-xs font-bold sm:py-1.5 sm:text-sm hover:bg-ink-100" style={{ borderRadius: "var(--btn-r)" }}>{s.soldOut ? "Details" : "Choose option"}</a>}
         </div>
       </div>
     );
@@ -64,14 +64,14 @@ function CardBody({ p, design, currency, prefix = "", priority = false }: CardPr
   if (variant === "framed")
     // Photo inset in a bordered panel, with a quiet "View" cue.
     return (
-      <a href={href} className="group flex h-full flex-col border border-ink-200 bg-surface p-3 transition hover:border-ink-400 hover:shadow-[0_12px_30px_-18px_rgba(20,24,58,0.45)]" style={{ borderRadius: "var(--r)" }}>
+      <a href={href} className="group flex h-full flex-col border border-ink-200 bg-surface p-2 transition sm:p-3 hover:border-ink-400 hover:shadow-[0_12px_30px_-18px_rgba(20,24,58,0.45)]" style={{ borderRadius: "var(--r)" }}>
         <div className={`relative ${shape} overflow-hidden bg-ink-100`} style={{ borderRadius: "calc(var(--r) * 0.6)" }}>{img}
           {s.soldOut && <span className="absolute left-2 top-2 rounded-full bg-ink-900 px-2.5 py-0.5 text-xs font-semibold text-surface">Sold out</span>}
         </div>
-        <h2 className={`mt-3 line-clamp-2 ${font} font-semibold leading-snug`}>{p.title}</h2>
+        <h2 className={`mt-2.5 line-clamp-2 ${font} text-sm font-semibold leading-snug sm:mt-3 sm:text-base`}>{p.title}</h2>
         <div className="mt-auto flex items-center justify-between gap-2 pt-2">
           <span className="tnum text-sm font-semibold">{price}</span>
-          <span className="text-xs font-semibold transition group-hover:translate-x-0.5" style={{ color: "var(--brand-ink)" }}>View →</span>
+          <span className="hidden text-xs font-semibold transition group-hover:translate-x-0.5 sm:inline" style={{ color: "var(--brand-ink)" }}>View →</span>
         </div>
       </a>
     );
@@ -81,8 +81,8 @@ function CardBody({ p, design, currency, prefix = "", priority = false }: CardPr
     return (
       <a href={href} className={`group relative block ${shape} overflow-hidden bg-ink-100`} style={{ borderRadius: "var(--r)" }}>
         {img}
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-4 pt-16 text-white">
-          <h2 className={`line-clamp-2 ${font} text-lg font-bold uppercase leading-tight tracking-wide`}>{p.title}</h2>
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-3 pt-12 text-white sm:p-4 sm:pt-16">
+          <h2 className={`line-clamp-2 ${font} text-sm font-bold uppercase sm:text-lg leading-tight tracking-wide`}>{p.title}</h2>
           <p className="tnum mt-1 text-sm text-white/85">{price}</p>
         </div>
         {s.soldOut && <span className="absolute left-3 top-3 px-2 py-0.5 text-xs font-bold uppercase" style={{ background: "var(--accent)", color: "var(--on-accent)" }}>Sold out</span>}
@@ -91,8 +91,8 @@ function CardBody({ p, design, currency, prefix = "", priority = false }: CardPr
 
   return (
     <a href={href} className="group block">
-      <div className={`relative ${shape} overflow-hidden bg-ink-100`} style={{ borderRadius: "var(--r)" }}>{img}{s.soldOut && <span className="absolute left-3 top-3 rounded-full bg-ink-900 px-3 py-1 text-xs font-semibold text-surface">Sold out</span>}</div>
-      <h2 className={`mt-3 ${font} font-semibold leading-snug`}>{p.title}</h2>
+      <div className={`relative ${shape} overflow-hidden bg-ink-100`} style={{ borderRadius: "var(--r)" }}>{img}{s.soldOut && <span className="absolute left-2 top-2 rounded-full bg-ink-900 px-2.5 py-0.5 text-[11px] sm:left-3 sm:top-3 sm:px-3 sm:py-1 sm:text-xs font-semibold text-surface">Sold out</span>}</div>
+      <h2 className={`mt-2 line-clamp-2 ${font} text-sm font-semibold leading-snug sm:mt-3 sm:text-base`}>{p.title}</h2>
       <p className="tnum text-sm text-ink-600">{price}</p>
     </a>
   );
