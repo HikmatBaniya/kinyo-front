@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import NativeAppSetup from "@/components/NativeAppSetup";
 
 export const metadata: Metadata = {
   title: "Kinyo",
@@ -27,6 +28,7 @@ export default function RootLayout({
     // attributes to <html>/<body> before React loads. This only ignores attribute diffs on these two tags.
     <html lang="en" suppressHydrationWarning>
       <body className="min-h-screen antialiased" suppressHydrationWarning>
+        <NativeAppSetup />
         {children}
         
       </body>

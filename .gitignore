@@ -44,3 +44,6 @@ next-env.d.ts
 
 .next-path/
 .next-build/
+
+# Local Firebase configuration used only when testing Android push notifications.
+/android/app/google-services.json

@@ -19,6 +19,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  // Next's development websocket checks need to accept the LAN hostname used by the Android WebView.
+  allowedDevOrigins: process.env.KINYO_DEV_HOST ? [process.env.KINYO_DEV_HOST] : [],
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
